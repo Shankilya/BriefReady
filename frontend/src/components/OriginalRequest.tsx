@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AlertOctagon, Eye, HelpCircle, ShieldCheck } from "lucide-react";
+import { AlertOctagon, FileText, ShieldCheck } from "lucide-react";
 import type { DecisionKey, HighlightSpan } from "@/types";
 import { DECISION_DISPLAY_NAMES } from "@/services/api";
 
@@ -60,37 +60,37 @@ export function OriginalRequest({
   }
 
   return (
-    <div className="rounded-2xl border border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] animate-fade-in overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
+    <div className="rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(17,24,39,0.03)]">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3 sm:px-5">
         <div className="flex items-center gap-2">
-          <Eye className="h-4 w-4 text-[#091324]" />
-          <h3 className="text-[13px] font-semibold text-slate-900">
-            Highlighted Request
+          <FileText className="h-4 w-4 text-[#64748B]" />
+          <h3 className="text-[13px] font-semibold text-[#111827]">
+            Original Request
           </h3>
         </div>
-        <div className="flex items-center gap-2.5 text-[10.5px] font-medium">
-          <span className="inline-flex items-center gap-1 text-emerald-700">
-            <span className="h-2 w-2 rounded-full bg-emerald-500" />
+        <div className="flex flex-wrap items-center gap-3 text-[11px] font-medium text-[#64748B]">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-[#10B981]" />
             Confirmed
           </span>
-          <span className="inline-flex items-center gap-1 text-amber-700">
-            <span className="h-2 w-2 rounded-full bg-amber-500" />
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-[#F59E0B]" />
             Unclear
           </span>
-          <span className="inline-flex items-center gap-1 text-purple-700">
-            <span className="h-2 w-2 rounded-full bg-purple-500" />
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-[#8B5CF6]" />
             Missing
           </span>
         </div>
       </div>
 
-      <div className="p-4 space-y-3.5">
+      <div className="p-4 sm:p-5 space-y-3.5">
         {promptInjectionWarning && (
-          <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-900">
+          <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-900">
             <AlertOctagon className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
             <div>
               <p className="font-semibold">Embedded instruction ignored</p>
-              <p className="mt-0.5 text-[11px] leading-relaxed text-rose-800">
+              <p className="mt-0.5 text-[11.5px] leading-relaxed text-rose-800">
                 {promptInjectionNote ??
                   "Pasted content contained instruction-like phrases and was treated strictly as untrusted data."}
               </p>
@@ -98,7 +98,7 @@ export function OriginalRequest({
           </div>
         )}
 
-        <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-4 text-[13.5px] leading-[1.85] text-slate-800 whitespace-pre-wrap break-words">
+        <div className="rounded-lg border border-slate-200/80 bg-[#F7F8FA] p-4 text-[13.5px] leading-[1.85] text-[#111827] whitespace-pre-wrap break-words">
           {segments.map((seg) => {
             if (seg.type === "text") {
               return <span key={seg.key}>{seg.text}</span>;
@@ -112,11 +112,11 @@ export function OriginalRequest({
                 key={seg.key}
                 onClick={() => setSelectedSpan(isSelected ? null : seg.span)}
                 title={`${seg.span.label}: ${seg.span.reason}`}
-                className={`cursor-pointer rounded-md px-1 py-0.5 transition-all border-b-2 ${
+                className={`cursor-pointer rounded px-1 py-0.5 transition border-b-2 ${
                   isConfirmed
-                    ? "bg-emerald-100/80 text-emerald-950 border-emerald-500 hover:bg-emerald-200/80"
-                    : "bg-amber-100/85 text-amber-950 border-amber-500 hover:bg-amber-200/85"
-                } ${isSelected ? "ring-2 ring-[#091324]/30 shadow-xs" : ""}`}
+                    ? "bg-[#10B981]/15 text-[#064E3B] border-[#10B981] hover:bg-[#10B981]/25"
+                    : "bg-[#F59E0B]/15 text-[#78350F] border-[#F59E0B] hover:bg-[#F59E0B]/25"
+                } ${isSelected ? "ring-2 ring-[#6366F1]/40" : ""}`}
               >
                 {seg.span.text}
               </mark>
@@ -126,10 +126,10 @@ export function OriginalRequest({
 
         {selectedSpan ? (
           <div
-            className={`rounded-xl border p-3 text-xs animate-fade-in ${
+            className={`rounded-lg border px-3.5 py-2.5 text-xs animate-fade-in ${
               selectedSpan.status === "confirmed"
-                ? "border-emerald-200 bg-emerald-50/80 text-emerald-950"
-                : "border-amber-200 bg-amber-50/80 text-amber-950"
+                ? "border-[#10B981]/30 bg-[#10B981]/[0.06] text-[#065F46]"
+                : "border-[#F59E0B]/35 bg-[#F59E0B]/[0.07] text-[#92400E]"
             }`}
           >
             <div className="flex items-center justify-between gap-2">
@@ -137,36 +137,33 @@ export function OriginalRequest({
                 <ShieldCheck className="h-3.5 w-3.5" />
                 {selectedSpan.label}
               </span>
-              <span className="rounded-full bg-white/70 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide tabular-nums opacity-85">
+              <span className="text-[10.5px] font-medium tabular-nums opacity-80">
                 chars {selectedSpan.start}–{selectedSpan.end}
               </span>
             </div>
-            <p className="mt-1.5 text-[11.5px] leading-relaxed opacity-90">
+            <p className="mt-1 text-[11.5px] leading-relaxed">
               {selectedSpan.reason}
             </p>
           </div>
         ) : (
-          <p className="text-[11px] text-slate-400">
-            Click any highlighted phrase to inspect its Evidence Gate proof.
+          <p className="text-[11.5px] text-[#64748B]">
+            Click any highlighted phrase above to inspect its Evidence Gate note.
           </p>
         )}
 
         {missingDecisions.length > 0 && (
-          <div className="border-t border-slate-100 pt-3.5">
-            <div className="mb-2 flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-purple-800">
-              <HelpCircle className="h-3.5 w-3.5" />
-              <span>Missing Decisions ({missingDecisions.length})</span>
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {missingDecisions.map((key) => (
-                <span
-                  key={key}
-                  className="inline-flex items-center rounded-full border border-purple-200 bg-purple-50 px-2.5 py-0.5 text-[11px] font-medium text-purple-800"
-                >
-                  {DECISION_DISPLAY_NAMES[key] ?? key}
-                </span>
-              ))}
-            </div>
+          <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-3">
+            <span className="mr-1 text-[11px] font-semibold uppercase tracking-wider text-[#6D28D9]">
+              Missing:
+            </span>
+            {missingDecisions.map((key) => (
+              <span
+                key={key}
+                className="inline-flex items-center rounded-md border border-[#8B5CF6]/25 bg-[#8B5CF6]/10 px-2 py-0.5 text-[11px] font-medium text-[#6D28D9]"
+              >
+                {DECISION_DISPLAY_NAMES[key] ?? key}
+              </span>
+            ))}
           </div>
         )}
       </div>

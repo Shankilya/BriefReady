@@ -1,29 +1,27 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  AlertTriangle,
-  ArrowRight,
-  CheckCircle2,
   ChevronDown,
   ChevronUp,
-  ClipboardCheck,
-  FileCheck2,
-  HelpCircle,
+  ChevronsDownUp,
   Info,
-  Layers,
-  ShieldCheck,
+  RotateCcw,
 } from "lucide-react";
 import { BriefEditor } from "@/components/BriefEditor";
 import { ClientQuestions } from "@/components/ClientQuestions";
 import { DecisionCard } from "@/components/DecisionCard";
-import { DeliverablesChecklist } from "@/components/DeliverablesChecklist";
 import { ErrorMessage } from "@/components/ErrorMessage";
 import { EvidenceAudit } from "@/components/EvidenceAudit";
 import { Header } from "@/components/Header";
+import { HowItWorksView } from "@/components/HowItWorksView";
 import { LoadingState } from "@/components/LoadingState";
 import { OriginalRequest } from "@/components/OriginalRequest";
 import { RequestInput } from "@/components/RequestInput";
+import { SettingsView } from "@/components/SettingsView";
+import { Sidebar, type NavSection } from "@/components/Sidebar";
+import { SummaryCards } from "@/components/SummaryCards";
+import { Toast } from "@/components/Toast";
 import {
   ApiError,
   analyzeRequestText,
@@ -31,10 +29,13 @@ import {
 } from "@/services/api";
 import type { AnalyzeResponse, BriefField, HealthResponse } from "@/types";
 
-type MiddleTab = "brief" | "decisions" | "checklist" | "audit";
-
 export default function HomePage() {
+  const [activeNav, setActiveNav] = useState<NavSection>("workspace");
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+
   const [health, setHealth] = useState<HealthResponse | null>(null);
+  const [healthChecked, setHealthChecked] = useState(false);
+
   const [requestText, setRequestText] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -43,21 +44,49 @@ export default function HomePage() {
   const [originalBriefFields, setOriginalBriefFields] = useState<BriefField[]>(
     []
   );
-  const [activeTab, setActiveTab] = useState<MiddleTab>("brief");
-  const [showInputEditor, setShowInputEditor] = useState(false);
+
+  // Expandable decision cards state (Priority decisions default open!)
+  const [expandedDecisions, setExpandedDecisions] = useState<Set<string>>(
+    new Set()
+  );
+  const [showAllDecisions, setShowAllDecisions] = useState(true);
+
+  // Toast notification state
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const showToast = useCallback((msg: string) => {
+    setToastMsg(msg);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => {
+      setToastMsg(null);
+    }, 2600);
+  }, []);
+
+  const refreshHealth = useCallback(async () => {
+    setHealthChecked(false);
+    const info = await checkBackendHealth();
+    setHealth(info);
+    setHealthChecked(true);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
     checkBackendHealth().then((info) => {
-      if (!cancelled) setHealth(info);
+      if (!cancelled) {
+        setHealth(info);
+        setHealthChecked(true);
+      }
     });
     return () => {
       cancelled = true;
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     };
   }, []);
 
   const handleAnalyze = async () => {
     if (!requestText.trim()) return;
+    setActiveNav("workspace");
     setIsLoading(true);
     setError(null);
 
@@ -66,8 +95,14 @@ export default function HomePage() {
       setAnalysis(result);
       setBriefFields(result.brief.fields);
       setOriginalBriefFields(result.brief.fields);
-      setActiveTab("brief");
-      setShowInputEditor(false);
+      // Default expand all 5 priority decisions + any unclear/confirmed decisions for instant scannability
+      const initialExpanded = new Set(
+        result.decisions
+          .filter((d) => d.is_priority_five || d.status !== "missing")
+          .map((d) => d.decision)
+      );
+      setExpandedDecisions(initialExpanded);
+      setShowAllDecisions(true);
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.message);
@@ -79,14 +114,14 @@ export default function HomePage() {
     }
   };
 
-  const handleReset = () => {
+  const handleNewAnalysis = () => {
+    setActiveNav("workspace");
     setRequestText("");
     setAnalysis(null);
     setBriefFields([]);
     setOriginalBriefFields([]);
     setError(null);
-    setActiveTab("brief");
-    setShowInputEditor(false);
+    setExpandedDecisions(new Set());
   };
 
   const handleUpdateField = (key: string, newValue: string) => {
@@ -112,444 +147,232 @@ export default function HomePage() {
     );
   };
 
-  const isEmptyHero = !analysis && !isLoading;
+  const toggleDecision = (key: string) => {
+    setExpandedDecisions((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
 
-  const totalDecisions = analysis?.decisions.length || 9;
-  const confirmedPct = analysis
-    ? Math.round((analysis.summary_counts.confirmed_decisions / totalDecisions) * 100)
-    : 0;
-  const unclearPct = analysis
-    ? Math.round((analysis.summary_counts.unclear_decisions / totalDecisions) * 100)
-    : 0;
-  const missingPct = analysis ? Math.max(0, 100 - confirmedPct - unclearPct) : 0;
+  const toggleAllDecisions = () => {
+    if (!analysis) return;
+    const allKeys = analysis.decisions.map((d) => d.decision);
+    const allOpen = allKeys.every((k) => expandedDecisions.has(k));
+    setExpandedDecisions(allOpen ? new Set() : new Set(allKeys));
+  };
 
-  const priorityFive = analysis?.decisions.filter((d) => d.is_priority_five) ?? [];
-  const additionalDecisions =
-    analysis?.decisions.filter((d) => !d.is_priority_five) ?? [];
+  const allExpanded =
+    Boolean(analysis) &&
+    analysis!.decisions.every((d) => expandedDecisions.has(d.decision));
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F6F8FB]">
-      <Header
+    <div className="min-h-screen bg-[#F7F8FA]">
+      <Sidebar
+        activeNav={activeNav}
+        onSelectNav={setActiveNav}
+        onNewAnalysis={handleNewAnalysis}
         health={health}
-        activeMode={analysis?.processing_mode ?? null}
-        usedFallback={analysis?.ai_status.used_fallback ?? false}
-        hasResult={Boolean(analysis)}
-        onReset={handleReset}
+        healthChecked={healthChecked}
+        onRefreshHealth={refreshHealth}
+        isOpenMobile={isMobileMenuOpen}
+        onCloseMobile={() => setIsMobileMenuOpen(false)}
       />
 
-      <main
-        className={`mx-auto w-full max-w-[1640px] flex-1 px-4 sm:px-6 lg:px-8 ${
-          isEmptyHero ? "py-10 lg:py-14 hero-grid-bg" : "py-5 lg:py-6"
-        }`}
-      >
-        {/* Error alert */}
-        {error && (
-          <div className="mb-5 animate-fade-in">
-            <ErrorMessage message={error} onRetry={handleAnalyze} />
-          </div>
-        )}
+      {/* Main content area offset by fixed desktop sidebar */}
+      <div className="flex min-h-screen flex-col lg:pl-[248px]">
+        <Header
+          activeNav={activeNav}
+          hasResult={Boolean(analysis)}
+          health={health}
+          activeMode={analysis?.processing_mode ?? null}
+          usedFallback={analysis?.ai_status.used_fallback ?? false}
+          onOpenMobileMenu={() => setIsMobileMenuOpen(true)}
+        />
 
-        {/* EMPTY STATE: Spacious Editorial Hero Command Center */}
-        {isEmptyHero && (
-          <div className="mx-auto max-w-6xl space-y-10 animate-fade-in">
-            <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-center">
-              {/* Left: Value proposition & Proof Preview */}
-              <div className="space-y-6 lg:col-span-5">
-                <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1 text-[11px] font-medium text-slate-700 shadow-2xs">
-                  <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-                  <span>AI suggests. Evidence confirms.</span>
+        <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+          {activeNav === "how-it-works" && <HowItWorksView />}
+
+          {activeNav === "settings" && (
+            <SettingsView
+              health={health}
+              healthChecked={healthChecked}
+              onRefreshHealth={refreshHealth}
+            />
+          )}
+
+          {activeNav === "workspace" && (
+            <div className="space-y-6">
+              {error && (
+                <div className="animate-fade-in">
+                  <ErrorMessage message={error} onRetry={handleAnalyze} />
                 </div>
+              )}
 
-                <div className="space-y-3">
-                  <h2 className="text-3xl font-bold tracking-tight text-[#091324] sm:text-4xl lg:leading-[1.12]">
-                    Never treat an assumption as a client requirement
-                  </h2>
-                  <p className="text-[14.5px] leading-relaxed text-slate-600">
-                    Paste any vague WhatsApp message or email. BriefReady
-                    verifies every quote, exposes ambiguity, flags missing
-                    decisions, and drafts up to five sharp client questions.
-                  </p>
-                </div>
-
-                {/* Live Evidence Preview Card */}
-                <div className="space-y-2.5 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-[0_8px_30px_-16px_rgba(9,19,36,0.12)]">
-                  <div className="flex items-center justify-between text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
-                    <span>How the Evidence Gate classifies</span>
-                    <span className="text-[#091324]">3 Strict States</span>
-                  </div>
-
-                  <div className="flex items-start gap-2.5 rounded-xl border border-emerald-200/80 bg-emerald-50/55 px-3 py-2.5">
-                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-                    <div className="min-w-0">
-                      <p className="text-xs font-semibold text-emerald-950">
-                        Confirmed — Verified verbatim
-                      </p>
-                      <p className="mt-0.5 text-[11px] text-emerald-800">
-                        &ldquo;Home, Menu and Contact pages&rdquo; matches source text with no ambiguity.
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-start gap-2.5 rounded-xl border border-amber-200/80 bg-amber-50/55 px-3 py-2.5">
-                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-                    <div className="min-w-0">
-                      <p className="text-xs font-semibold text-amber-950">
-                        Unclear — Vague or conditional
-                      </p>
-                      <p className="mt-0.5 text-[11px] text-amber-800">
-                        &ldquo;before Diwali if possible&rdquo; is a wish, not a fixed launch date.
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-start gap-2.5 rounded-xl border border-purple-200/80 bg-purple-50/55 px-3 py-2.5">
-                    <HelpCircle className="mt-0.5 h-4 w-4 shrink-0 text-purple-600" />
-                    <div className="min-w-0">
-                      <p className="text-xs font-semibold text-purple-950">
-                        Missing — Marked &ldquo;To be confirmed&rdquo;
-                      </p>
-                      <p className="mt-0.5 text-[11px] text-purple-800">
-                        No budget, hosting, or approval owner mentioned yet.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Right: Prominent Request Composer */}
-              <div className="lg:col-span-7">
-                <RequestInput
-                  value={requestText}
-                  onChange={setRequestText}
-                  onAnalyze={handleAnalyze}
-                  isLoading={isLoading}
-                  aiConfigured={health?.ai_configured ?? false}
-                  variant="hero"
-                />
-              </div>
-            </div>
-
-            {/* Subtle 3-step pipeline strip */}
-            <div className="grid grid-cols-1 gap-3 border-t border-slate-200/80 pt-7 sm:grid-cols-3">
-              {[
-                {
-                  step: "01",
-                  title: "Paste raw request",
-                  desc: "WhatsApp chat, email, or rough client note — preserved verbatim.",
-                },
-                {
-                  step: "02",
-                  title: "Independent Evidence Gate",
-                  desc: "Quotes, numbers, dates & vague wording checked before classifying.",
-                },
-                {
-                  step: "03",
-                  title: "Brief, checklist & 5 questions",
-                  desc: "Editable spec with user-edit tags and copy-ready client questions.",
-                },
-              ].map((item, idx) => (
-                <div
-                  key={item.step}
-                  className="flex items-start gap-3 rounded-xl border border-slate-200/70 bg-white/80 p-3.5"
-                >
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#091324]/6 text-[11px] font-bold text-[#091324] tabular-nums">
-                    {item.step}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
-                      <p className="text-xs font-semibold text-slate-900">
-                        {item.title}
-                      </p>
-                      {idx < 2 && (
-                        <ArrowRight className="hidden h-3 w-3 text-slate-300 sm:inline-block" />
-                      )}
-                    </div>
-                    <p className="mt-0.5 text-[11.5px] leading-relaxed text-slate-500">
-                      {item.desc}
-                    </p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* LOADING STATE */}
-        {isLoading && (
-          <div className="mx-auto max-w-3xl py-10 animate-fade-in">
-            <LoadingState />
-          </div>
-        )}
-
-        {/* ACTIVE 3-PANEL WORKSPACE */}
-        {!isLoading && analysis && (
-          <div className="space-y-5 animate-fade-in">
-            {/* Rules-only fallback notice */}
-            {analysis.ai_status.used_fallback && (
-              <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-950">
-                <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-                <div>
-                  <span className="font-semibold">Rules-only mode active:</span>{" "}
-                  {analysis.ai_status.fallback_reason ??
-                    "External AI is unavailable — running deterministic Evidence Gate analysis locally."}{" "}
-                  Nothing is fabricated; review every &ldquo;To be confirmed&rdquo; item with your client.
-                </div>
-              </div>
-            )}
-
-            {/* Readiness Progress Strip */}
-            <div className="rounded-2xl border border-slate-200/90 bg-white px-5 py-3.5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-                  <div className="flex items-center gap-2">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                      Brief Readiness
-                    </span>
-                    <span className="text-base font-bold text-[#091324] tabular-nums">
-                      {confirmedPct}%
-                    </span>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-3 text-xs font-medium">
-                    <span className="inline-flex items-center gap-1.5 text-emerald-800">
-                      <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                      <strong className="tabular-nums">
-                        {analysis.summary_counts.confirmed_points}
-                      </strong>{" "}
-                      Confirmed
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 text-amber-800">
-                      <span className="h-2 w-2 rounded-full bg-amber-400" />
-                      <strong className="tabular-nums">
-                        {analysis.summary_counts.unclear_points}
-                      </strong>{" "}
-                      Unclear
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 text-purple-800">
-                      <span className="h-2 w-2 rounded-full bg-purple-500" />
-                      <strong className="tabular-nums">
-                        {analysis.summary_counts.missing_decisions}
-                      </strong>{" "}
-                      Missing decisions
-                    </span>
-                    {analysis.summary_counts.rejected_points > 0 && (
-                      <span className="inline-flex items-center gap-1.5 text-rose-700">
-                        <span className="h-2 w-2 rounded-full bg-rose-500" />
-                        <strong className="tabular-nums">
-                          {analysis.summary_counts.rejected_points}
-                        </strong>{" "}
-                        Rejected
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-600">
-                  <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-                  <span>
-                    {analysis.processing_mode === "ai_verified"
-                      ? `Gemini (${analysis.ai_status.model}) · Evidence verified`
-                      : "Local Rules-Only · Evidence verified"}
-                  </span>
-                </span>
-              </div>
-
-              {/* Proportional 9-decision progress bar */}
-              <div className="mt-3 flex h-2 w-full overflow-hidden rounded-full bg-slate-100">
-                {confirmedPct > 0 && (
-                  <div
-                    className="h-full bg-emerald-500 transition-all duration-500"
-                    style={{ width: `${confirmedPct}%` }}
-                    title={`${analysis.summary_counts.confirmed_decisions}/9 decisions confirmed`}
+              {/* INITIAL EMPTY / INPUT STATE */}
+              {!isLoading && !analysis && (
+                <div className="py-2 sm:py-6">
+                  <RequestInput
+                    value={requestText}
+                    onChange={setRequestText}
+                    onAnalyze={handleAnalyze}
+                    isLoading={isLoading}
+                    aiConfigured={health?.ai_configured ?? false}
                   />
-                )}
-                {unclearPct > 0 && (
-                  <div
-                    className="h-full bg-amber-400 transition-all duration-500"
-                    style={{ width: `${unclearPct}%` }}
-                    title={`${analysis.summary_counts.unclear_decisions}/9 decisions unclear`}
-                  />
-                )}
-                {missingPct > 0 && (
-                  <div
-                    className="h-full bg-purple-400 transition-all duration-500"
-                    style={{ width: `${missingPct}%` }}
-                    title={`${analysis.summary_counts.missing_decisions}/9 decisions missing`}
-                  />
-                )}
-              </div>
-            </div>
+                </div>
+              )}
 
-            {/* 3-Panel Single-Screen Workspace */}
-            <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-start">
-              {/* LEFT PANEL: Highlighted Request + Collapsible Input Editor */}
-              <section
-                aria-label="Original Request"
-                className="space-y-3.5 lg:col-span-4 xl:col-span-3 lg:sticky lg:top-[76px]"
-              >
-                <OriginalRequest
-                  originalText={analysis.original_request}
-                  highlights={analysis.highlights}
-                  missingDecisions={analysis.missing_decisions}
-                  promptInjectionWarning={analysis.prompt_injection_warning}
-                  promptInjectionNote={analysis.prompt_injection_note}
-                />
+              {/* LOADING SKELETON + ANIMATED PROGRESS */}
+              {isLoading && <LoadingState />}
 
-                <div className="rounded-2xl border border-slate-200/90 bg-white overflow-hidden shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-                  <button
-                    type="button"
-                    onClick={() => setShowInputEditor((v) => !v)}
-                    className="flex w-full items-center justify-between px-4 py-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 cursor-pointer"
-                    aria-expanded={showInputEditor}
-                  >
-                    <span>Edit or analyse another request</span>
-                    {showInputEditor ? (
-                      <ChevronUp className="h-4 w-4 text-slate-400" />
-                    ) : (
-                      <ChevronDown className="h-4 w-4 text-slate-400" />
-                    )}
-                  </button>
-                  {showInputEditor && (
-                    <div className="border-t border-slate-100 p-2">
-                      <RequestInput
-                        value={requestText}
-                        onChange={setRequestText}
-                        onAnalyze={handleAnalyze}
-                        isLoading={isLoading}
-                        privacyNotice={analysis.privacy_notice}
-                        aiConfigured={health?.ai_configured ?? false}
-                        variant="compact"
-                      />
+              {/* RESULTS WORKSPACE */}
+              {!isLoading && analysis && (
+                <div className="space-y-6 animate-fade-in">
+                  {/* Top action / fallback strip */}
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h2 className="text-base font-semibold tracking-tight text-[#111827]">
+                        Analysis Results
+                      </h2>
+                      <p className="text-xs text-[#64748B]">
+                        {analysis.processing_mode === "ai_verified"
+                          ? `Extracted by ${analysis.ai_status.model} and verified by the independent Evidence Gate.`
+                          : "Processed locally in Rules-Only mode and verified by the Evidence Gate."}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleNewAnalysis}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-[#111827] shadow-2xs transition hover:border-slate-300 hover:bg-slate-50 cursor-pointer"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5 text-[#64748B]" />
+                      <span>Analyse another request</span>
+                    </button>
+                  </div>
+
+                  {analysis.ai_status.used_fallback && (
+                    <div className="flex items-start gap-2.5 rounded-lg border border-[#F59E0B]/35 bg-[#F59E0B]/[0.08] px-4 py-3 text-xs text-[#92400E]">
+                      <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#F59E0B]" />
+                      <div>
+                        <span className="font-semibold">
+                          Rules-only mode active:
+                        </span>{" "}
+                        {analysis.ai_status.fallback_reason ??
+                          "External AI is unavailable — running deterministic verification locally."}{" "}
+                        Nothing is fabricated.
+                      </div>
                     </div>
                   )}
-                </div>
-              </section>
 
-              {/* MIDDLE PANEL: Elevated Document Canvas */}
-              <section
-                aria-label="Generated Brief"
-                className="lg:col-span-5 xl:col-span-6"
-              >
-                <div className="rounded-2xl border border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden">
-                  {/* Underline Navigation Tabs */}
-                  <nav
-                    className="flex overflow-x-auto border-b border-slate-200/80 bg-slate-50/60 px-3 pt-2 gap-1"
-                    aria-label="Brief views"
-                  >
-                    {[
-                      {
-                        id: "brief" as MiddleTab,
-                        label: "Brief",
-                        Icon: FileCheck2,
-                      },
-                      {
-                        id: "decisions" as MiddleTab,
-                        label: "9 Decisions",
-                        Icon: Layers,
-                      },
-                      {
-                        id: "checklist" as MiddleTab,
-                        label: `Checklist (${analysis.deliverables_checklist.length})`,
-                        Icon: ClipboardCheck,
-                      },
-                      {
-                        id: "audit" as MiddleTab,
-                        label: `Audit (${analysis.verification_results.length})`,
-                        Icon: ShieldCheck,
-                      },
-                    ].map(({ id, label, Icon }) => {
-                      const active = activeTab === id;
-                      return (
-                        <button
-                          key={id}
-                          type="button"
-                          onClick={() => setActiveTab(id)}
-                          className={`inline-flex shrink-0 items-center gap-1.5 border-b-2 px-3.5 py-2.5 text-xs font-medium transition cursor-pointer ${
-                            active
-                              ? "border-[#091324] text-[#091324] bg-white rounded-t-lg font-semibold"
-                              : "border-transparent text-slate-500 hover:text-slate-900 hover:bg-white/60 rounded-t-lg"
-                          }`}
-                        >
-                          <Icon className="h-3.5 w-3.5" />
-                          <span>{label}</span>
-                        </button>
-                      );
-                    })}
-                  </nav>
+                  {/* 3 TOP SUMMARY CARDS: CONFIRMED / UNCLEAR / MISSING */}
+                  <SummaryCards counts={analysis.summary_counts} />
 
-                  <div className="p-5 sm:p-6 bg-[#FCFDFF]">
-                    {activeTab === "brief" && (
+                  {/* MAIN RESULTS GRID: Left (Highlights + 9 Decisions + Brief Spec + Audit) | Right (Client Questions) */}
+                  <div className="grid grid-cols-1 gap-6 xl:grid-cols-12 items-start">
+                    <div className="space-y-6 xl:col-span-8">
+                      {/* Verbatim highlighted original request */}
+                      <OriginalRequest
+                        originalText={analysis.original_request}
+                        highlights={analysis.highlights}
+                        missingDecisions={analysis.missing_decisions}
+                        promptInjectionWarning={analysis.prompt_injection_warning}
+                        promptInjectionNote={analysis.prompt_injection_note}
+                      />
+
+                      {/* GENERATED BRIEF EDITOR (Specification Document + Deliverables) */}
                       <BriefEditor
                         fields={briefFields}
+                        deliverables={analysis.deliverables_checklist}
                         onUpdateField={handleUpdateField}
                         onRevertField={handleRevertField}
+                        onCopied={showToast}
                       />
-                    )}
 
-                    {activeTab === "decisions" && (
-                      <div className="space-y-5">
-                        <div>
-                          <h3 className="text-[15px] font-semibold tracking-tight text-slate-900">
-                            Nine Core Decisions
-                          </h3>
-                          <p className="mt-0.5 text-xs text-slate-500">
-                            Priority decisions (P1–P5) are grouped first. Content
-                            is evaluated separately for Text and Images.
-                          </p>
-                        </div>
-
-                        <div className="space-y-2.5">
-                          <p className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
-                            First Five Priority Decisions
-                          </p>
-                          <div className="grid grid-cols-1 gap-2.5">
-                            {priorityFive.map((d) => (
-                              <DecisionCard key={d.decision} decision={d} />
-                            ))}
+                      {/* NINE PROJECT DECISIONS (Expandable/Collapsible Grid) */}
+                      <section aria-label="Nine project decisions" className="space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <h3 className="text-sm font-semibold text-[#111827]">
+                              Nine Project Decisions
+                            </h3>
+                            <p className="text-xs text-[#64748B]">
+                              Expand any decision card to inspect extracted
+                              facts, supporting quotes, and gaps.
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={toggleAllDecisions}
+                              className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-[#64748B] transition hover:border-slate-300 hover:text-[#111827] cursor-pointer"
+                            >
+                              <ChevronsDownUp className="h-3.5 w-3.5" />
+                              <span>
+                                {allExpanded ? "Collapse all" : "Expand all"}
+                              </span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setShowAllDecisions((v) => !v)}
+                              aria-expanded={showAllDecisions}
+                              className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-[#64748B] transition hover:border-slate-300 hover:text-[#111827] cursor-pointer"
+                            >
+                              {showAllDecisions ? (
+                                <ChevronUp className="h-3.5 w-3.5" />
+                              ) : (
+                                <ChevronDown className="h-3.5 w-3.5" />
+                              )}
+                            </button>
                           </div>
                         </div>
 
-                        <div className="space-y-2.5 pt-1">
-                          <p className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
-                            Additional Decisions
-                          </p>
-                          <div className="grid grid-cols-1 gap-2.5">
-                            {additionalDecisions.map((d) => (
-                              <DecisionCard key={d.decision} decision={d} />
+                        {showAllDecisions && (
+                          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                            {analysis.decisions.map((decision) => (
+                              <DecisionCard
+                                key={decision.decision}
+                                decision={decision}
+                                expanded={expandedDecisions.has(
+                                  decision.decision
+                                )}
+                                onToggle={() =>
+                                  toggleDecision(decision.decision)
+                                }
+                              />
                             ))}
                           </div>
-                        </div>
-                      </div>
-                    )}
+                        )}
+                      </section>
 
-                    {activeTab === "checklist" && (
-                      <DeliverablesChecklist
-                        items={analysis.deliverables_checklist}
-                      />
-                    )}
-
-                    {activeTab === "audit" && (
+                      {/* Transparent Evidence Gate Audit */}
                       <EvidenceAudit results={analysis.verification_results} />
-                    )}
+                    </div>
+
+                    {/* RIGHT DISTINCT PANEL: CLIENT QUESTIONS */}
+                    <aside
+                      aria-label="Client Questions"
+                      className="xl:col-span-4 xl:sticky xl:top-[84px]"
+                    >
+                      <ClientQuestions
+                        questions={analysis.client_questions}
+                        onCopied={showToast}
+                      />
+                    </aside>
                   </div>
                 </div>
-              </section>
-
-              {/* RIGHT PANEL: Sticky Client Questions Composer */}
-              <section
-                aria-label="Client Questions"
-                className="lg:col-span-3 lg:sticky lg:top-[76px]"
-              >
-                <ClientQuestions questions={analysis.client_questions} />
-              </section>
+              )}
             </div>
-          </div>
-        )}
-      </main>
+          )}
+        </main>
 
-      <footer className="border-t border-slate-200/80 bg-white py-3.5 text-center text-[11px] text-slate-500">
-        BriefReady · AI suggests, evidence confirms · Processed in memory and never stored.
-      </footer>
+        <footer className="border-t border-slate-200/80 bg-white px-6 py-3 text-center text-[11px] text-[#64748B]">
+          BriefReady · AI suggests, evidence confirms · Stateless in-memory
+          processing
+        </footer>
+      </div>
+
+      <Toast message={toastMsg} onDismiss={() => setToastMsg(null)} />
     </div>
   );
 }

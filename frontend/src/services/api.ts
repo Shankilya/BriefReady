@@ -4,6 +4,10 @@ const API_BASE_URL = (
   process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000"
 ).replace(/\/+$/, "");
 
+export function getApiBaseUrl(): string {
+  return API_BASE_URL;
+}
+
 export class ApiError extends Error {
   status: number;
   constructor(message: string, status = 0) {

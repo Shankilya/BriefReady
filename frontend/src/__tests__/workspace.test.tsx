@@ -320,7 +320,7 @@ describe("BriefReady workspace", () => {
             status: "ok",
             ai_configured: false,
             mode: "rules_only",
-            model: "gemini-2.5-flash",
+            model: "gemini-3.5-flash-lite",
             version: "1.0.0",
           }),
           { status: 200 }
@@ -335,13 +335,17 @@ describe("BriefReady workspace", () => {
       .mockResolvedValue(undefined);
     render(<HomePage />);
 
+    // Heading & sidebar navigation
     expect(
-      screen.getByText(/Never treat an assumption as a client requirement/i)
+      screen.getByText(/Let's clarify your next project\./i)
     ).toBeInTheDocument();
+    expect(screen.getByText("Current Workspace")).toBeInTheDocument();
+    expect(screen.getByText("How It Works")).toBeInTheDocument();
+    expect(screen.getByText("Settings")).toBeInTheDocument();
 
     const textarea = screen.getByLabelText(/Client project request/i);
     await user.type(textarea, "Bakery website");
-    await user.click(screen.getByRole("button", { name: /Analyse request/i }));
+    await user.click(screen.getByRole("button", { name: /Analyse Request/i }));
 
     await waitFor(() => {
       expect(
@@ -349,11 +353,23 @@ describe("BriefReady workspace", () => {
       ).toBeInTheDocument();
     });
 
+    // Summary cards visible
+    expect(screen.getByText("CONFIRMED")).toBeInTheDocument();
+    expect(screen.getByText("UNCLEAR")).toBeInTheDocument();
+    expect(screen.getByText("MISSING")).toBeInTheDocument();
+
     // Rules-only indicator visible
     expect(screen.getAllByText(/Rules-only mode/i).length).toBeGreaterThan(0);
 
     // Highlighted request renders confirmed & unclear phrases
     expect(screen.getByText("before Diwali if possible")).toBeInTheDocument();
+
+    // Content sub-parts (Text & Copy, Images & Media) visible inside expanded decision card
+    expect(screen.getByText("Text & Copy")).toBeInTheDocument();
+    expect(screen.getByText("Images & Media")).toBeInTheDocument();
+
+    // Deliverables section inside spec document & expanded Pages decision card
+    expect(screen.getAllByText("Home page").length).toBeGreaterThanOrEqual(2);
 
     // Client questions displayed
     expect(
@@ -362,7 +378,7 @@ describe("BriefReady workspace", () => {
 
     // Edit the Deadline field and verify "Edited by you" marker appears
     const editButtons = screen.getAllByRole("button", { name: /^Edit$/i });
-    await user.click(editButtons[6]); // Deadline field
+    await user.click(editButtons[5]); // Deadline field (Project Overview, Project Goal, Pages, Features, Content, Deadline)
     const editor = screen.getByLabelText(/Edit Deadline/i);
     await user.clear(editor);
     await user.type(editor, "15 November 2026 (client confirmed on call)");
@@ -373,19 +389,21 @@ describe("BriefReady workspace", () => {
       screen.getByText("15 November 2026 (client confirmed on call)")
     ).toBeInTheDocument();
 
-    // Switch to 9 Decisions tab and confirm Content Text vs Images sub-parts
-    await user.click(screen.getByRole("button", { name: /9 Decisions/i }));
-    expect(screen.getByText("Text & Copy")).toBeInTheDocument();
-    expect(screen.getByText("Images & Media")).toBeInTheDocument();
-
-    // Switch to Checklist tab and confirm only verified deliverables appear
-    await user.click(screen.getByRole("button", { name: /Checklist/i }));
-    expect(screen.getByText("Deliverables Checklist")).toBeInTheDocument();
-    expect(screen.getByText("Home page")).toBeInTheDocument();
-
-    // Copy all questions button works
-    await user.click(screen.getByRole("button", { name: /Copy all/i }));
+    // Copy All triggers clipboard & toast notification
+    await user.click(screen.getByRole("button", { name: /Copy All/i }));
     expect(writeTextSpy).toHaveBeenCalled();
+    expect(
+      screen.getByText(/All 2 client questions copied to clipboard/i)
+    ).toBeInTheDocument();
+
+    // Sidebar navigation switches views cleanly
+    await user.click(screen.getByRole("button", { name: /How It Works/i }));
+    expect(
+      screen.getByText(/AI suggests\. Evidence determines what is confirmed\./i)
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Settings/i }));
+    expect(screen.getByText("Backend API Connection")).toBeInTheDocument();
   });
 
   it("shows an error alert when the backend fails", async () => {

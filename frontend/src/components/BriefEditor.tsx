@@ -1,24 +1,64 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Copy, PencilLine, Quote, RotateCcw } from "lucide-react";
-import type { BriefField } from "@/types";
+import { Check, Copy, FileText, PencilLine, Quote, RotateCcw } from "lucide-react";
+import type { BriefField, DeliverableItem } from "@/types";
 import { StatusBadge } from "./StatusBadge";
+import { DeliverablesChecklist } from "./DeliverablesChecklist";
 
 interface BriefEditorProps {
   fields: BriefField[];
+  deliverables: DeliverableItem[];
   onUpdateField: (key: string, newValue: string) => void;
   onRevertField: (key: string) => void;
+  onCopied?: (msg: string) => void;
 }
+
+const SPEC_SECTIONS: Array<{
+  title: string;
+  subtitle: string;
+  keys: string[];
+}> = [
+  {
+    title: "Project Overview",
+    subtitle: "Context and core goal verified from the client request.",
+    keys: ["project_overview", "project_goal"],
+  },
+  {
+    title: "Requirements",
+    subtitle: "Explicitly stated pages, features, and content ownership.",
+    keys: ["confirmed_pages", "confirmed_features", "content_requirements"],
+  },
+  {
+    title: "Timeline",
+    subtitle: "Target delivery dates and launch constraints.",
+    keys: ["deadline"],
+  },
+  {
+    title: "Design Direction",
+    subtitle: "Visual style, branding, and reference notes.",
+    keys: ["design_direction"],
+  },
+  {
+    title: "Pending Decisions",
+    subtitle: "Items requiring client confirmation before committing scope.",
+    keys: ["definition_of_completion", "hosting_and_handover", "budget"],
+  },
+];
 
 export function BriefEditor({
   fields,
+  deliverables,
   onUpdateField,
   onRevertField,
+  onCopied,
 }: BriefEditorProps) {
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [draftValue, setDraftValue] = useState<string>("");
   const [copied, setCopied] = useState(false);
+
+  const byKey = new Map(fields.map((f) => [f.key, f]));
+  const editedCount = fields.filter((f) => f.is_edited).length;
 
   const startEditing = (field: BriefField) => {
     setEditingKey(field.key);
@@ -31,7 +71,11 @@ export function BriefEditor({
   };
 
   const formatBriefForCopy = () => {
-    const lines = ["BRIEFREADY — PROJECT BRIEF", "==========================", ""];
+    const lines = [
+      "BRIEFREADY — PROJECT SPECIFICATION BRIEF",
+      "========================================",
+      "",
+    ];
     for (const f of fields) {
       const statusLabel = f.is_edited
         ? "Edited by you"
@@ -59,184 +103,217 @@ export function BriefEditor({
     try {
       await navigator.clipboard.writeText(formatBriefForCopy());
       setCopied(true);
+      onCopied?.("Project brief copied to clipboard");
       setTimeout(() => setCopied(false), 2000);
     } catch {
       // ignore clipboard errors in restricted environments
     }
   };
 
-  const editedCount = fields.filter((f) => f.is_edited).length;
+  const renderFieldRow = (field: BriefField) => {
+    const isEditing = editingKey === field.key;
+    const isTbc = field.value === "To be confirmed" && !field.is_edited;
 
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2">
-            <h3 className="text-[15px] font-semibold tracking-tight text-slate-900">
-              Editable Project Brief
-            </h3>
-            {editedCount > 0 && (
-              <span className="rounded-full bg-[#091324]/8 px-2 py-0.5 text-[10.5px] font-semibold text-[#091324] tabular-nums">
-                {editedCount} edited
+    return (
+      <div
+        key={field.key}
+        className="group rounded-lg px-3 py-3 transition hover:bg-[#F7F8FA]"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[12.5px] font-semibold text-[#111827]">
+              {field.label}
+            </span>
+            <StatusBadge status={field.status} size="xs" />
+            {field.is_edited && (
+              <span className="inline-flex items-center gap-1 rounded-md border border-[#6366F1]/25 bg-[#6366F1]/10 px-2 py-0.5 text-[10.5px] font-semibold text-[#4F46E5]">
+                <PencilLine className="h-3 w-3" />
+                Edited by you
               </span>
             )}
           </div>
-          <p className="mt-0.5 text-xs text-slate-500">
-            Only verified client requirements appear as confirmed. Unresolved
-            fields default to &ldquo;To be confirmed&rdquo;.
-          </p>
+
+          {!isEditing && (
+            <div className="flex items-center gap-1">
+              {field.is_edited && (
+                <button
+                  type="button"
+                  onClick={() => onRevertField(field.key)}
+                  className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-[#64748B] transition hover:bg-slate-200/70 hover:text-[#111827] cursor-pointer"
+                  title="Revert to original verified value"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  <span>Revert</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => startEditing(field)}
+                className="inline-flex items-center gap-1 rounded-md border border-transparent px-2 py-1 text-[11px] font-medium text-[#4F46E5] transition hover:border-slate-200 hover:bg-white cursor-pointer"
+              >
+                <PencilLine className="h-3 w-3" />
+                <span>Edit</span>
+              </button>
+            </div>
+          )}
+        </div>
+
+        {isEditing ? (
+          <div className="mt-2.5 space-y-2">
+            <textarea
+              value={draftValue}
+              onChange={(e) => setDraftValue(e.target.value)}
+              rows={3}
+              aria-label={`Edit ${field.label}`}
+              className="w-full rounded-lg border border-[#6366F1]/40 bg-white p-2.5 text-[13px] leading-relaxed text-[#111827] focus:border-[#6366F1] focus:outline-none focus:ring-3 focus:ring-[#6366F1]/12"
+            />
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => commitEdit(field.key)}
+                className="rounded-md bg-[#6366F1] px-3 py-1.5 text-xs font-medium text-white transition hover:bg-[#4F46E5] cursor-pointer"
+              >
+                Save edit
+              </button>
+              <button
+                type="button"
+                onClick={() => setEditingKey(null)}
+                className="rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-[#64748B] transition hover:bg-slate-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="mt-1.5 space-y-2">
+            {isTbc ? (
+              <span className="inline-flex items-center rounded-md border border-dashed border-[#8B5CF6]/40 bg-[#8B5CF6]/[0.06] px-2.5 py-1 text-xs font-medium italic text-[#6D28D9]">
+                To be confirmed
+              </span>
+            ) : (
+              <p className="text-[13.5px] leading-relaxed text-[#111827]">
+                {field.value}
+              </p>
+            )}
+
+            {field.is_edited && (
+              <p className="text-[11px] text-[#64748B]">
+                Modified by you — never presented as the client&apos;s original
+                statement.
+              </p>
+            )}
+
+            {!field.is_edited && field.unclear_notes.length > 0 && (
+              <p className="rounded-md border border-[#F59E0B]/30 bg-[#F59E0B]/[0.07] px-2.5 py-1.5 text-[11.5px] leading-relaxed text-[#92400E]">
+                <span className="font-semibold">Needs clarification:</span>{" "}
+                {field.unclear_notes.join(" · ")}
+              </p>
+            )}
+
+            {!field.is_edited && field.supporting_quotes.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {field.supporting_quotes.slice(0, 4).map((q, i) => (
+                  <span
+                    key={i}
+                    className="inline-flex max-w-full items-center gap-1 rounded border border-slate-200/80 bg-white px-2 py-0.5 text-[10.5px] text-[#64748B]"
+                    title={q}
+                  >
+                    <Quote className="h-2.5 w-2.5 shrink-0 text-slate-400" />
+                    <span className="truncate">&ldquo;{q}&rdquo;</span>
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(17,24,39,0.03)] overflow-hidden">
+      {/* Specification document header */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-[#F7F8FA]/70 px-5 py-4 sm:px-6">
+        <div className="flex items-start gap-2.5">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-[#111827]">
+            <FileText className="h-4 w-4" />
+          </div>
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-sm font-semibold text-[#111827]">
+                Editable Project Brief
+              </h3>
+              {editedCount > 0 && (
+                <span className="rounded-md bg-[#6366F1]/10 px-2 py-0.5 text-[10.5px] font-semibold text-[#4F46E5] tabular-nums">
+                  {editedCount} edited
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-[#64748B]">
+              Project Specification Document · Click Edit on any line to revise.
+            </p>
+          </div>
         </div>
 
         <button
           type="button"
           onClick={handleCopy}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-2xs transition hover:border-slate-300 hover:bg-slate-50 cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-[#111827] shadow-2xs transition hover:border-slate-300 hover:bg-slate-50 cursor-pointer"
         >
           {copied ? (
             <>
-              <Check className="h-3.5 w-3.5 text-emerald-600" />
-              <span className="text-emerald-700">Copied brief</span>
+              <Check className="h-3.5 w-3.5 text-[#10B981]" />
+              <span className="text-[#047857]">Copied brief</span>
             </>
           ) : (
             <>
-              <Copy className="h-3.5 w-3.5" />
+              <Copy className="h-3.5 w-3.5 text-[#64748B]" />
               <span>Copy brief</span>
             </>
           )}
         </button>
       </div>
 
-      {/* Document-style brief canvas */}
-      <div className="divide-y divide-slate-100 rounded-xl border border-slate-200/90 bg-white overflow-hidden">
-        {fields.map((field) => {
-          const isEditing = editingKey === field.key;
-          const isTbc = field.value === "To be confirmed" && !field.is_edited;
-          const accentBar =
-            field.is_edited
-              ? "bg-[#091324]"
-              : field.status === "confirmed"
-                ? "bg-emerald-500"
-                : field.status === "unclear"
-                  ? "bg-amber-400"
-                  : "bg-purple-400";
-
+      {/* Document body with clean section headings & separators */}
+      <div className="divide-y divide-slate-200/80 px-4 py-2 sm:px-6">
+        {SPEC_SECTIONS.slice(0, 2).map((sec) => {
+          const sectionFields = sec.keys
+            .map((k) => byKey.get(k))
+            .filter((f): f is BriefField => Boolean(f));
+          if (sectionFields.length === 0) return null;
           return (
-            <div
-              key={field.key}
-              className="group relative pl-5 pr-4 py-4 transition hover:bg-slate-50/55"
-            >
-              <span
-                className={`absolute left-0 top-3 bottom-3 w-[3px] rounded-r-full transition ${accentBar} opacity-75 group-hover:opacity-100`}
-              />
-
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[12.5px] font-semibold text-slate-900">
-                    {field.label}
-                  </span>
-                  <StatusBadge status={field.status} size="xs" />
-                  {field.is_edited && (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-[#091324]/20 bg-[#091324]/8 px-2 py-0.5 text-[10.5px] font-semibold text-[#091324]">
-                      <PencilLine className="h-3 w-3" />
-                      Edited by you
-                    </span>
-                  )}
-                </div>
-
-                {!isEditing && (
-                  <div className="flex items-center gap-1">
-                    {field.is_edited && (
-                      <button
-                        type="button"
-                        onClick={() => onRevertField(field.key)}
-                        className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-slate-500 transition hover:bg-slate-200/60 hover:text-slate-800 cursor-pointer"
-                        title="Revert to original verified value"
-                      >
-                        <RotateCcw className="h-3 w-3" />
-                        <span>Revert</span>
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => startEditing(field)}
-                      className="inline-flex items-center gap-1 rounded-md border border-transparent px-2 py-1 text-[11px] font-medium text-[#162a4f] transition hover:border-slate-200 hover:bg-white cursor-pointer"
-                    >
-                      <PencilLine className="h-3 w-3" />
-                      <span>Edit</span>
-                    </button>
-                  </div>
-                )}
+            <section key={sec.title} className="py-5">
+              <div className="mb-2 px-3">
+                <h4 className="text-[13px] font-semibold tracking-tight text-[#111827]">
+                  {sec.title}
+                </h4>
+                <p className="text-[11.5px] text-[#64748B]">{sec.subtitle}</p>
               </div>
+              <div className="space-y-1">{sectionFields.map(renderFieldRow)}</div>
+            </section>
+          );
+        })}
 
-              {isEditing ? (
-                <div className="mt-2.5 space-y-2.5">
-                  <textarea
-                    value={draftValue}
-                    onChange={(e) => setDraftValue(e.target.value)}
-                    rows={3}
-                    aria-label={`Edit ${field.label}`}
-                    className="w-full rounded-xl border border-[#091324]/25 bg-white p-3 text-[13px] leading-relaxed text-slate-900 focus:border-[#091324] focus:outline-none focus:ring-4 focus:ring-[#091324]/8"
-                  />
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => commitEdit(field.key)}
-                      className="rounded-lg bg-[#091324] px-3.5 py-1.5 text-xs font-medium text-white transition hover:bg-[#162a4f] cursor-pointer"
-                    >
-                      Save edit
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setEditingKey(null)}
-                      className="rounded-lg border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50 cursor-pointer"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="mt-1.5 space-y-2">
-                  {isTbc ? (
-                    <span className="inline-flex items-center rounded-md border border-dashed border-purple-300 bg-purple-50/70 px-2.5 py-1 text-[12px] font-medium italic text-purple-800">
-                      To be confirmed
-                    </span>
-                  ) : (
-                    <p className="text-[13.5px] leading-relaxed text-slate-800">
-                      {field.value}
-                    </p>
-                  )}
+        {/* Deliverables section inside the specification document */}
+        <section className="py-5 px-3">
+          <DeliverablesChecklist items={deliverables} onCopied={onCopied} />
+        </section>
 
-                  {field.is_edited && (
-                    <p className="text-[11px] text-slate-500">
-                      Modified by you — visibly separated from the client&apos;s
-                      original statement.
-                    </p>
-                  )}
-
-                  {!field.is_edited && field.unclear_notes.length > 0 && (
-                    <div className="rounded-lg border border-amber-200/80 bg-amber-50/65 px-3 py-2 text-[11.5px] leading-relaxed text-amber-900">
-                      <span className="font-semibold">Needs clarification:</span>{" "}
-                      {field.unclear_notes.join(" · ")}
-                    </div>
-                  )}
-
-                  {!field.is_edited && field.supporting_quotes.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 pt-0.5">
-                      {field.supporting_quotes.slice(0, 4).map((q, i) => (
-                        <span
-                          key={i}
-                          className="inline-flex max-w-full items-center gap-1 rounded-md border border-slate-200/80 bg-slate-50 px-2 py-0.5 text-[10.5px] text-slate-600"
-                          title={q}
-                        >
-                          <Quote className="h-2.5 w-2.5 shrink-0 text-slate-400" />
-                          <span className="truncate">&ldquo;{q}&rdquo;</span>
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
+        {SPEC_SECTIONS.slice(2).map((sec) => {
+          const sectionFields = sec.keys
+            .map((k) => byKey.get(k))
+            .filter((f): f is BriefField => Boolean(f));
+          if (sectionFields.length === 0) return null;
+          return (
+            <section key={sec.title} className="py-5">
+              <div className="mb-2 px-3">
+                <h4 className="text-[13px] font-semibold tracking-tight text-[#111827]">
+                  {sec.title}
+                </h4>
+                <p className="text-[11.5px] text-[#64748B]">{sec.subtitle}</p>
+              </div>
+              <div className="space-y-1">{sectionFields.map(renderFieldRow)}</div>
+            </section>
           );
         })}
       </div>
