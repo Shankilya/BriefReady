@@ -180,14 +180,23 @@ describe("Evidence Gate (TypeScript)", () => {
         extracted_points: [
           {
             decision: "pages",
+            sub_part: "text",
             statement: "Home page",
             quote: "Home",
             status: "confirmed",
           },
+          {
+            decision: "budget",
+            sub_part: "null",
+            statement: "null",
+            quote: "null",
+          },
         ],
       })
     );
+    expect(parsed.extracted_points).toHaveLength(1);
     expect("status" in parsed.extracted_points[0]).toBe(false);
+    expect(parsed.extracted_points[0].sub_part).toBeNull();
   });
 });
 
@@ -270,7 +279,8 @@ describe("Pipeline Retry, Fallback & 24-case Labelled Dataset", () => {
         usedFallback: false,
         fallbackReason: null,
         aiAvailable: true,
-        model: "gemini-3.5-flash-lite",
+        provider: "nvidia_nim",
+        model: "nvidia/nemotron-3.5-lightning-30b-a3b",
       })
       .mockResolvedValueOnce({
         points: [
@@ -281,12 +291,13 @@ describe("Pipeline Retry, Fallback & 24-case Labelled Dataset", () => {
         usedFallback: false,
         fallbackReason: null,
         aiAvailable: true,
-        model: "gemini-3.5-flash-lite",
+        provider: "nvidia_nim",
+        model: "nvidia/nemotron-3.5-lightning-30b-a3b",
       });
 
     const result = await runAnalysis(
       "Home and Contact pages for our studio.",
-      getServerConfig({ geminiApiKey: "fake-key-for-test", forceRulesOnly: false }),
+      getServerConfig({ nvidiaApiKey: "fake-key-for-test", forceRulesOnly: false }),
       { aiExtractor: aiMock }
     );
 
@@ -301,14 +312,15 @@ describe("Pipeline Retry, Fallback & 24-case Labelled Dataset", () => {
     const aiMock = vi.fn().mockResolvedValueOnce({
       points: [],
       usedFallback: true,
-      fallbackReason: "Gemini API rate limit or quota reached.",
+      fallbackReason: "NVIDIA AI API rate limit or quota reached.",
       aiAvailable: false,
-      model: "gemini-3.5-flash-lite",
+      provider: "nvidia_nim",
+      model: "nvidia/nemotron-3.5-lightning-30b-a3b",
     });
 
     const result = await runAnalysis(
       "Home, Menu and Contact pages. Customers should be able to order on WhatsApp.",
-      getServerConfig({ geminiApiKey: "fake-key-for-test", forceRulesOnly: false }),
+      getServerConfig({ nvidiaApiKey: "fake-key-for-test", forceRulesOnly: false }),
       { aiExtractor: aiMock }
     );
 

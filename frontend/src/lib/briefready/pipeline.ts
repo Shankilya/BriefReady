@@ -4,7 +4,7 @@ import type {
   ProcessingMode,
   VerificationResult,
 } from "@/types";
-import { extractWithGemini } from "./aiExtractor";
+import { extractWithAI } from "./aiExtractor";
 import {
   buildBrief,
   buildDeliverablesChecklist,
@@ -18,14 +18,16 @@ import { extractWithRules } from "./rulesExtractor";
 import { detectPromptInjections } from "./textNormalizer";
 import { detectVagueTerms } from "./vagueTerms";
 
-const PRIVACY_NOTICE_AI =
-  "Privacy notice: Your pasted text is sent to Google Gemini for structured extraction only. BriefReady processes requests in memory and does not store or log client messages. Nothing is ever sent to a client automatically.";
+const getPrivacyNoticeAI = (provider: string) =>
+  provider === "nvidia_nim"
+    ? "Privacy notice: Your pasted text is sent to NVIDIA NIM AI strictly for structured extraction. BriefReady processes requests in memory and does not store or log client messages. Nothing is ever sent to a client automatically."
+    : "Privacy notice: Your pasted text is sent to Google Gemini for structured extraction only. BriefReady processes requests in memory and does not store or log client messages. Nothing is ever sent to a client automatically.";
 
 const PRIVACY_NOTICE_RULES =
   "Privacy notice: Running in local Rules-Only mode — your text is NOT sent to any external AI provider. BriefReady processes requests in memory and does not store or log client messages.";
 
 export interface PipelineDependencies {
-  aiExtractor?: typeof extractWithGemini;
+  aiExtractor?: typeof extractWithAI;
 }
 
 export async function runAnalysis(
@@ -33,7 +35,7 @@ export async function runAnalysis(
   config: ServerConfig,
   deps?: PipelineDependencies
 ): Promise<AnalyzeResponse> {
-  const callGemini = deps?.aiExtractor ?? extractWithGemini;
+  const callAI = deps?.aiExtractor ?? extractWithAI;
 
   const injectionHits = detectPromptInjections(originalRequest);
   const promptInjectionWarning = injectionHits.length > 0;
@@ -44,7 +46,7 @@ export async function runAnalysis(
   const vagueFlags = detectVagueTerms(originalRequest);
 
   let retryCount = 0;
-  const aiOutcome = await callGemini(originalRequest, config);
+  const aiOutcome = await callAI(originalRequest, config);
 
   let extractedPoints: AIExtractedPoint[];
   let verificationResults: VerificationResult[];
@@ -59,7 +61,7 @@ export async function runAnalysis(
     const rejected = verificationResults.filter((r) => r.status === "rejected");
     if (rejected.length > 0) {
       retryCount = 1;
-      const retryOutcome = await callGemini(originalRequest, config, rejected);
+      const retryOutcome = await callAI(originalRequest, config, rejected);
       if (!retryOutcome.usedFallback) {
         extractedPoints = retryOutcome.points;
         verificationResults = verifyAllPoints(originalRequest, extractedPoints, true);
@@ -67,7 +69,7 @@ export async function runAnalysis(
     }
 
     processingMode = "ai_verified";
-    privacyNotice = PRIVACY_NOTICE_AI;
+    privacyNotice = getPrivacyNoticeAI(aiOutcome.provider);
   } else {
     extractedPoints = extractWithRules(originalRequest);
     verificationResults = verifyAllPoints(originalRequest, extractedPoints, false);
@@ -90,7 +92,7 @@ export async function runAnalysis(
     processing_mode: processingMode,
     ai_status: {
       available: aiOutcome.aiAvailable,
-      provider: "google_gemini",
+      provider: aiOutcome.provider || "nvidia_nim",
       model: aiOutcome.model,
       used_fallback: aiOutcome.usedFallback,
       fallback_reason: aiOutcome.fallbackReason,

@@ -21,7 +21,7 @@ const STEPS = [
   {
     num: "02",
     title: "Structured extraction",
-    desc: "Google Gemini extracts candidate points with exact quotes, or the local Rules-Only engine runs automatically whenever AI is unavailable.",
+    desc: "NVIDIA NIM AI (or Google Gemini when configured) extracts candidate points with exact quotes, and the local Rules-Only engine runs automatically whenever AI is unavailable.",
     Icon: Sparkles,
   },
   {

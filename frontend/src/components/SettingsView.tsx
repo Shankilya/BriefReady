@@ -108,8 +108,8 @@ export function SettingsView({
           <li className="flex items-start gap-2">
             <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#10B981]" />
             <span>
-              The Gemini API key stays strictly server-side and is never sent to
-              the browser.
+              AI API keys stay strictly server-side and are never sent to the
+              browser.
             </span>
           </li>
           <li className="flex items-start gap-2">
@@ -148,7 +148,7 @@ export function SettingsView({
             <span>Automatic Fallback</span>
           </div>
           <p className="mt-2 text-xs text-[#64748B]">
-            If Gemini is unreachable, times out, or hits quota limits,
+            If the AI provider is unreachable, times out, or hits quota limits,
             BriefReady automatically switches to Rules-Only mode.
           </p>
         </div>

@@ -181,7 +181,7 @@ export function RequestInput({
             <p>
               {privacyNotice ??
                 (aiConfigured
-                  ? "Privacy disclosure: Your pasted text is sent to Google Gemini strictly for structured extraction. BriefReady runs in memory and never stores, logs, or sends messages to clients."
+                  ? "Privacy disclosure: Your pasted text is sent to the configured AI provider strictly for structured extraction. BriefReady runs in memory and never stores, logs, or sends messages to clients."
                   : "Privacy notice: Currently running in local Rules-Only mode. Text is processed in memory and never stored or sent to an external AI.")}
             </p>
           </div>

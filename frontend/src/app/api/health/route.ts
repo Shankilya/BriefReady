@@ -12,7 +12,7 @@ function buildHealth(): NextResponse<HealthResponse> {
       status: "ok",
       ai_configured: config.aiConfigured,
       mode: config.aiConfigured ? "ai_verified" : "rules_only",
-      model: config.geminiModel,
+      model: config.activeModel,
       version: config.appVersion,
     },
     {
