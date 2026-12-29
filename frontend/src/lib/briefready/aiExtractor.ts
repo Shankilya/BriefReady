@@ -41,7 +41,13 @@ EXTRACTION RULES:
 8. For \`look_and_feel\`, extract each subjective phrase (like "modern website" and "keep it simple") verbatim in \`quote\`.
 9. For \`definition_of_done\`, only extract explicit acceptance criteria, sign-off rules, or completion checks — never assume them.
 10. For \`hosting_and_handover\`, only extract explicit domain, hosting, deployment, or code handover statements.
-11. For \`budget\`, only extract explicit budget figures, ranges, or vague budget terms (like "reasonable budget").`;
+11. For \`budget\`, only extract explicit budget figures, ranges, or vague budget terms (like "reasonable budget").
+12. Always extract interactive features (ordering, booking, forms, payments, search, WhatsApp, login, maps, etc.) AND business context/goal statements (like "website for our <business> in <city>").
+
+Example (different domain — follow this exact granularity and style):
+Input: "Need a clean site for our dental clinic in Pune. About, Services and Book pages. Visitors can book appointments online. We have the logo ready. Launch urgently, by Friday if possible. Keep it simple."
+Output:
+{"extracted_points":[{"decision":"project_goal","sub_part":null,"statement":"Website for a dental clinic in Pune","quote":"site for our dental clinic in Pune","suggested_interpretation":""},{"decision":"look_and_feel","sub_part":null,"statement":"Clean design","quote":"clean site","suggested_interpretation":"Clarify visual style references."},{"decision":"pages","sub_part":null,"statement":"About page","quote":"About","suggested_interpretation":""},{"decision":"pages","sub_part":null,"statement":"Services page","quote":"Services","suggested_interpretation":""},{"decision":"pages","sub_part":null,"statement":"Book page","quote":"Book","suggested_interpretation":""},{"decision":"features","sub_part":null,"statement":"Online appointment booking","quote":"Visitors can book appointments online","suggested_interpretation":""},{"decision":"content","sub_part":"images","statement":"Client has the logo ready","quote":"We have the logo ready","suggested_interpretation":""},{"decision":"deadline","sub_part":null,"statement":"Urgent launch, by Friday if possible","quote":"urgently, by Friday if possible","suggested_interpretation":"Confirm a firm calendar date."},{"decision":"look_and_feel","sub_part":null,"statement":"Keep it simple","quote":"Keep it simple","suggested_interpretation":"Confirm what simple means visually."}]}`;
 
 const GEMINI_RESPONSE_SCHEMA = {
   type: "OBJECT",
