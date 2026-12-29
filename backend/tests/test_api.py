@@ -123,7 +123,7 @@ async def test_ai_retry_once_then_discard_bad_point():
         ],
         used_fallback=False,
         ai_available=True,
-        model="gemini-2.5-flash",
+        model="gemini-3.5-flash-lite",
     )
     second_attempt = AIExtractionOutcome(
         points=[
@@ -134,7 +134,7 @@ async def test_ai_retry_once_then_discard_bad_point():
         ],
         used_fallback=False,
         ai_available=True,
-        model="gemini-2.5-flash",
+        model="gemini-3.5-flash-lite",
     )
 
     mock_extract = AsyncMock(side_effect=[first_attempt, second_attempt])
@@ -160,7 +160,7 @@ async def test_ai_failure_falls_back_to_rules_only():
         used_fallback=True,
         fallback_reason="Gemini API rate limit or quota reached.",
         ai_available=False,
-        model="gemini-2.5-flash",
+        model="gemini-3.5-flash-lite",
     )
     with patch("app.services.pipeline.extract_with_gemini", AsyncMock(return_value=failed_outcome)):
         result = await run_analysis(text, settings)

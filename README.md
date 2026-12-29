@@ -135,7 +135,7 @@ Open `http://localhost:3000`.
 | Variable | Default | Description |
 | --- | --- | --- |
 | `GEMINI_API_KEY` | *(empty)* | Server-side Google Gemini API key. If empty, Rules-Only mode is used. |
-| `GEMINI_MODEL` | `gemini-2.5-flash` | Gemini model used for structured JSON extraction. |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Gemini model used for structured JSON extraction. |
 | `GEMINI_TIMEOUT_SECONDS` | `15` | Per-call timeout before falling back to Rules-Only mode. |
 | `MAX_REQUEST_LENGTH` | `8000` | Max character length accepted by `POST /api/analyze`. |
 | `RATE_LIMIT_PER_MINUTE` | `20` | In-memory per-IP request limit. |

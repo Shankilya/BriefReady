@@ -19,7 +19,7 @@ class Settings(BaseSettings):
     app_version: str = "1.0.0"
 
     gemini_api_key: str = Field(default="")
-    gemini_model: str = Field(default="gemini-2.5-flash")
+    gemini_model: str = Field(default="gemini-3.5-flash-lite")
     gemini_timeout_seconds: float = Field(default=15.0, ge=1.0, le=60.0)
     force_rules_only: bool = Field(default=False)
 
