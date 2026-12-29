@@ -1,0 +1,58 @@
+@import "tailwindcss";
+
+:root {
+  --navy-950: #0b1528;
+  --navy-900: #0f1d36;
+  --navy-800: #172b4d;
+  --navy-700: #233b66;
+  --surface-bg: #f4f6f9;
+  --card-bg: #ffffff;
+  --border-subtle: #e2e8f0;
+  --confirmed-bg: #ecfdf5;
+  --confirmed-border: #a7f3d0;
+  --confirmed-text: #065f46;
+  --unclear-bg: #fffbeb;
+  --unclear-border: #fde68a;
+  --unclear-text: #92400e;
+  --missing-bg: #f5f3ff;
+  --missing-border: #ddd6fe;
+  --missing-text: #5b21b6;
+}
+
+html,
+body {
+  background-color: var(--surface-bg);
+  color: #0f172a;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  -webkit-font-smoothing: antialiased;
+}
+
+@keyframes subtleFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in {
+  animation: subtleFadeIn 220ms ease-out both;
+}
+
+/* Custom thin scrollbars inside desktop panels */
+.panel-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.panel-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.panel-scroll::-webkit-scrollbar-thumb {
+  background-color: #cbd5e1;
+  border-radius: 9999px;
+}
+.panel-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: #94a3b8;
+}
