@@ -2,9 +2,14 @@
 
 import { useEffect, useState } from "react";
 import {
+  AlertTriangle,
+  ArrowRight,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   ClipboardCheck,
   FileCheck2,
+  HelpCircle,
   Info,
   Layers,
   ShieldCheck,
@@ -26,7 +31,7 @@ import {
 } from "@/services/api";
 import type { AnalyzeResponse, BriefField, HealthResponse } from "@/types";
 
-type MiddleTab = "brief" | "decisions" | "checklist";
+type MiddleTab = "brief" | "decisions" | "checklist" | "audit";
 
 export default function HomePage() {
   const [health, setHealth] = useState<HealthResponse | null>(null);
@@ -35,8 +40,11 @@ export default function HomePage() {
   const [error, setError] = useState<string | null>(null);
   const [analysis, setAnalysis] = useState<AnalyzeResponse | null>(null);
   const [briefFields, setBriefFields] = useState<BriefField[]>([]);
-  const [originalBriefFields, setOriginalBriefFields] = useState<BriefField[]>([]);
+  const [originalBriefFields, setOriginalBriefFields] = useState<BriefField[]>(
+    []
+  );
   const [activeTab, setActiveTab] = useState<MiddleTab>("brief");
+  const [showInputEditor, setShowInputEditor] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -59,6 +67,7 @@ export default function HomePage() {
       setBriefFields(result.brief.fields);
       setOriginalBriefFields(result.brief.fields);
       setActiveTab("brief");
+      setShowInputEditor(false);
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.message);
@@ -77,6 +86,7 @@ export default function HomePage() {
     setOriginalBriefFields([]);
     setError(null);
     setActiveTab("brief");
+    setShowInputEditor(false);
   };
 
   const handleUpdateField = (key: string, newValue: string) => {
@@ -102,8 +112,23 @@ export default function HomePage() {
     );
   };
 
+  const isEmptyHero = !analysis && !isLoading;
+
+  const totalDecisions = analysis?.decisions.length || 9;
+  const confirmedPct = analysis
+    ? Math.round((analysis.summary_counts.confirmed_decisions / totalDecisions) * 100)
+    : 0;
+  const unclearPct = analysis
+    ? Math.round((analysis.summary_counts.unclear_decisions / totalDecisions) * 100)
+    : 0;
+  const missingPct = analysis ? Math.max(0, 100 - confirmedPct - unclearPct) : 0;
+
+  const priorityFive = analysis?.decisions.filter((d) => d.is_priority_five) ?? [];
+  const additionalDecisions =
+    analysis?.decisions.filter((d) => !d.is_priority_five) ?? [];
+
   return (
-    <div className="min-h-screen flex flex-col bg-[#F4F6F9]">
+    <div className="min-h-screen flex flex-col bg-[#F6F8FB]">
       <Header
         health={health}
         activeMode={analysis?.processing_mode ?? null}
@@ -112,257 +137,418 @@ export default function HomePage() {
         onReset={handleReset}
       />
 
-      <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-5 sm:px-6">
-        {/* Core principle banner when rules-only fallback triggers during analysis */}
-        {analysis?.ai_status.used_fallback && (
-          <div className="mb-4 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900 animate-fade-in">
-            <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-            <div>
-              <span className="font-semibold">Rules-only mode active:</span>{" "}
-              {analysis.ai_status.fallback_reason ??
-                "External AI is unavailable — running deterministic Evidence Gate analysis locally."}{" "}
-              Nothing is fabricated; review every &ldquo;To be confirmed&rdquo; item with your client.
-            </div>
-          </div>
-        )}
-
+      <main
+        className={`mx-auto w-full max-w-[1640px] flex-1 px-4 sm:px-6 lg:px-8 ${
+          isEmptyHero ? "py-10 lg:py-14 hero-grid-bg" : "py-5 lg:py-6"
+        }`}
+      >
+        {/* Error alert */}
         {error && (
-          <div className="mb-4 animate-fade-in">
+          <div className="mb-5 animate-fade-in">
             <ErrorMessage message={error} onRetry={handleAnalyze} />
           </div>
         )}
 
-        {/* Responsive 3-panel single-screen workspace */}
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-start">
-          {/* LEFT PANEL: Original Request + Highlights */}
-          <section
-            aria-label="Original Request"
-            className="space-y-4 lg:col-span-4 xl:col-span-3"
-          >
-            <RequestInput
-              value={requestText}
-              onChange={setRequestText}
-              onAnalyze={handleAnalyze}
-              isLoading={isLoading}
-              privacyNotice={analysis?.privacy_notice}
-              aiConfigured={health?.ai_configured ?? false}
-            />
-
-            {analysis && !isLoading && (
-              <OriginalRequest
-                originalText={analysis.original_request}
-                highlights={analysis.highlights}
-                missingDecisions={analysis.missing_decisions}
-                promptInjectionWarning={analysis.prompt_injection_warning}
-                promptInjectionNote={analysis.prompt_injection_note}
-              />
-            )}
-          </section>
-
-          {/* MIDDLE PANEL: Generated Brief, 9 Decisions, Deliverables Checklist */}
-          <section
-            aria-label="Generated Brief"
-            className="space-y-4 lg:col-span-5 xl:col-span-6"
-          >
-            {isLoading && <LoadingState />}
-
-            {!isLoading && !analysis && (
-              <div className="rounded-xl border border-slate-200 bg-white px-6 py-14 text-center shadow-xs">
-                <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-[#0B1528] text-white shadow-sm">
-                  <ShieldCheck className="h-6 w-6" />
+        {/* EMPTY STATE: Spacious Editorial Hero Command Center */}
+        {isEmptyHero && (
+          <div className="mx-auto max-w-6xl space-y-10 animate-fade-in">
+            <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-center">
+              {/* Left: Value proposition & Proof Preview */}
+              <div className="space-y-6 lg:col-span-5">
+                <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1 text-[11px] font-medium text-slate-700 shadow-2xs">
+                  <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+                  <span>AI suggests. Evidence confirms.</span>
                 </div>
-                <h2 className="text-base font-semibold text-slate-900">
-                  Never treat an assumption as a client requirement
-                </h2>
-                <p className="mx-auto mt-2 max-w-lg text-xs leading-relaxed text-slate-600">
-                  Paste any unstructured WhatsApp message or email on the left.
-                  BriefReady extracts candidate details, independently verifies
-                  every quote, flags vague language, detects missing decisions,
-                  and drafts up to five sharp client questions.
-                </p>
 
-                <div className="mx-auto mt-6 grid max-w-xl grid-cols-1 gap-2.5 text-left sm:grid-cols-3">
-                  <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-3">
-                    <p className="text-xs font-semibold text-emerald-900">
-                      Confirmed
-                    </p>
-                    <p className="mt-1 text-[11px] text-emerald-800">
-                      Verbatim quote verified with no unresolved ambiguity.
+                <div className="space-y-3">
+                  <h2 className="text-3xl font-bold tracking-tight text-[#091324] sm:text-4xl lg:leading-[1.12]">
+                    Never treat an assumption as a client requirement
+                  </h2>
+                  <p className="text-[14.5px] leading-relaxed text-slate-600">
+                    Paste any vague WhatsApp message or email. BriefReady
+                    verifies every quote, exposes ambiguity, flags missing
+                    decisions, and drafts up to five sharp client questions.
+                  </p>
+                </div>
+
+                {/* Live Evidence Preview Card */}
+                <div className="space-y-2.5 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-[0_8px_30px_-16px_rgba(9,19,36,0.12)]">
+                  <div className="flex items-center justify-between text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
+                    <span>How the Evidence Gate classifies</span>
+                    <span className="text-[#091324]">3 Strict States</span>
+                  </div>
+
+                  <div className="flex items-start gap-2.5 rounded-xl border border-emerald-200/80 bg-emerald-50/55 px-3 py-2.5">
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-emerald-950">
+                        Confirmed — Verified verbatim
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-emerald-800">
+                        &ldquo;Home, Menu and Contact pages&rdquo; matches source text with no ambiguity.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-2.5 rounded-xl border border-amber-200/80 bg-amber-50/55 px-3 py-2.5">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-amber-950">
+                        Unclear — Vague or conditional
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-amber-800">
+                        &ldquo;before Diwali if possible&rdquo; is a wish, not a fixed launch date.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-2.5 rounded-xl border border-purple-200/80 bg-purple-50/55 px-3 py-2.5">
+                    <HelpCircle className="mt-0.5 h-4 w-4 shrink-0 text-purple-600" />
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-purple-950">
+                        Missing — Marked &ldquo;To be confirmed&rdquo;
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-purple-800">
+                        No budget, hosting, or approval owner mentioned yet.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Right: Prominent Request Composer */}
+              <div className="lg:col-span-7">
+                <RequestInput
+                  value={requestText}
+                  onChange={setRequestText}
+                  onAnalyze={handleAnalyze}
+                  isLoading={isLoading}
+                  aiConfigured={health?.ai_configured ?? false}
+                  variant="hero"
+                />
+              </div>
+            </div>
+
+            {/* Subtle 3-step pipeline strip */}
+            <div className="grid grid-cols-1 gap-3 border-t border-slate-200/80 pt-7 sm:grid-cols-3">
+              {[
+                {
+                  step: "01",
+                  title: "Paste raw request",
+                  desc: "WhatsApp chat, email, or rough client note — preserved verbatim.",
+                },
+                {
+                  step: "02",
+                  title: "Independent Evidence Gate",
+                  desc: "Quotes, numbers, dates & vague wording checked before classifying.",
+                },
+                {
+                  step: "03",
+                  title: "Brief, checklist & 5 questions",
+                  desc: "Editable spec with user-edit tags and copy-ready client questions.",
+                },
+              ].map((item, idx) => (
+                <div
+                  key={item.step}
+                  className="flex items-start gap-3 rounded-xl border border-slate-200/70 bg-white/80 p-3.5"
+                >
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#091324]/6 text-[11px] font-bold text-[#091324] tabular-nums">
+                    {item.step}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <p className="text-xs font-semibold text-slate-900">
+                        {item.title}
+                      </p>
+                      {idx < 2 && (
+                        <ArrowRight className="hidden h-3 w-3 text-slate-300 sm:inline-block" />
+                      )}
+                    </div>
+                    <p className="mt-0.5 text-[11.5px] leading-relaxed text-slate-500">
+                      {item.desc}
                     </p>
                   </div>
-                  <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-3">
-                    <p className="text-xs font-semibold text-amber-900">
-                      Unclear
-                    </p>
-                    <p className="mt-1 text-[11px] text-amber-800">
-                      Mentioned, but vague, subjective, or conditional.
-                    </p>
-                  </div>
-                  <div className="rounded-lg border border-purple-200 bg-purple-50/70 p-3">
-                    <p className="text-xs font-semibold text-purple-900">
-                      Missing
-                    </p>
-                    <p className="mt-1 text-[11px] text-purple-800">
-                      Not answered yet — marked &ldquo;To be confirmed&rdquo;.
-                    </p>
-                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* LOADING STATE */}
+        {isLoading && (
+          <div className="mx-auto max-w-3xl py-10 animate-fade-in">
+            <LoadingState />
+          </div>
+        )}
+
+        {/* ACTIVE 3-PANEL WORKSPACE */}
+        {!isLoading && analysis && (
+          <div className="space-y-5 animate-fade-in">
+            {/* Rules-only fallback notice */}
+            {analysis.ai_status.used_fallback && (
+              <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-950">
+                <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                <div>
+                  <span className="font-semibold">Rules-only mode active:</span>{" "}
+                  {analysis.ai_status.fallback_reason ??
+                    "External AI is unavailable — running deterministic Evidence Gate analysis locally."}{" "}
+                  Nothing is fabricated; review every &ldquo;To be confirmed&rdquo; item with your client.
                 </div>
               </div>
             )}
 
-            {!isLoading && analysis && (
-              <div className="space-y-4 animate-fade-in">
-                {/* Summary KPI Strip */}
-                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                  <div className="rounded-xl border border-emerald-200 bg-white px-3.5 py-2.5 shadow-2xs">
-                    <p className="text-[11px] font-medium text-emerald-800">
-                      Confirmed pts
-                    </p>
-                    <p className="mt-0.5 text-xl font-bold text-emerald-900">
-                      {analysis.summary_counts.confirmed_points}
-                    </p>
+            {/* Readiness Progress Strip */}
+            <div className="rounded-2xl border border-slate-200/90 bg-white px-5 py-3.5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                      Brief Readiness
+                    </span>
+                    <span className="text-base font-bold text-[#091324] tabular-nums">
+                      {confirmedPct}%
+                    </span>
                   </div>
-                  <div className="rounded-xl border border-amber-200 bg-white px-3.5 py-2.5 shadow-2xs">
-                    <p className="text-[11px] font-medium text-amber-800">
-                      Unclear pts
-                    </p>
-                    <p className="mt-0.5 text-xl font-bold text-amber-900">
-                      {analysis.summary_counts.unclear_points}
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-purple-200 bg-white px-3.5 py-2.5 shadow-2xs">
-                    <p className="text-[11px] font-medium text-purple-800">
+
+                  <div className="flex flex-wrap items-center gap-3 text-xs font-medium">
+                    <span className="inline-flex items-center gap-1.5 text-emerald-800">
+                      <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                      <strong className="tabular-nums">
+                        {analysis.summary_counts.confirmed_points}
+                      </strong>{" "}
+                      Confirmed
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 text-amber-800">
+                      <span className="h-2 w-2 rounded-full bg-amber-400" />
+                      <strong className="tabular-nums">
+                        {analysis.summary_counts.unclear_points}
+                      </strong>{" "}
+                      Unclear
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 text-purple-800">
+                      <span className="h-2 w-2 rounded-full bg-purple-500" />
+                      <strong className="tabular-nums">
+                        {analysis.summary_counts.missing_decisions}
+                      </strong>{" "}
                       Missing decisions
-                    </p>
-                    <p className="mt-0.5 text-xl font-bold text-purple-900">
-                      {analysis.summary_counts.missing_decisions}
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 shadow-2xs">
-                    <p className="text-[11px] font-medium text-slate-600">
-                      Rejected claims
-                    </p>
-                    <p className="mt-0.5 text-xl font-bold text-slate-900">
-                      {analysis.summary_counts.rejected_points}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Middle Panel Tabs */}
-                <div className="rounded-xl border border-slate-200 bg-white p-1.5 shadow-xs">
-                  <nav
-                    className="grid grid-cols-3 gap-1"
-                    aria-label="Brief views"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab("brief")}
-                      className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition cursor-pointer ${
-                        activeTab === "brief"
-                          ? "bg-[#0B1528] text-white shadow-2xs"
-                          : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                      }`}
-                    >
-                      <FileCheck2 className="h-3.5 w-3.5" />
-                      <span>Brief</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab("decisions")}
-                      className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition cursor-pointer ${
-                        activeTab === "decisions"
-                          ? "bg-[#0B1528] text-white shadow-2xs"
-                          : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                      }`}
-                    >
-                      <Layers className="h-3.5 w-3.5" />
-                      <span>9 Decisions</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab("checklist")}
-                      className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition cursor-pointer ${
-                        activeTab === "checklist"
-                          ? "bg-[#0B1528] text-white shadow-2xs"
-                          : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                      }`}
-                    >
-                      <ClipboardCheck className="h-3.5 w-3.5" />
-                      <span>
-                        Checklist ({analysis.deliverables_checklist.length})
+                    </span>
+                    {analysis.summary_counts.rejected_points > 0 && (
+                      <span className="inline-flex items-center gap-1.5 text-rose-700">
+                        <span className="h-2 w-2 rounded-full bg-rose-500" />
+                        <strong className="tabular-nums">
+                          {analysis.summary_counts.rejected_points}
+                        </strong>{" "}
+                        Rejected
                       </span>
-                    </button>
-                  </nav>
+                    )}
+                  </div>
                 </div>
 
-                <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 shadow-xs">
-                  {activeTab === "brief" && (
-                    <BriefEditor
-                      fields={briefFields}
-                      onUpdateField={handleUpdateField}
-                      onRevertField={handleRevertField}
-                    />
-                  )}
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-600">
+                  <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+                  <span>
+                    {analysis.processing_mode === "ai_verified"
+                      ? `Gemini (${analysis.ai_status.model}) · Evidence verified`
+                      : "Local Rules-Only · Evidence verified"}
+                  </span>
+                </span>
+              </div>
 
-                  {activeTab === "decisions" && (
-                    <div className="space-y-2.5">
-                      <div>
-                        <h3 className="text-sm font-semibold text-slate-900">
-                          Nine Core Decisions
-                        </h3>
-                        <p className="text-[11px] text-slate-500">
-                          First five priority decisions (P1–P5) appear at the top. Content is evaluated separately for Text and Images.
-                        </p>
-                      </div>
-                      <div className="grid grid-cols-1 gap-2.5">
-                        {analysis.decisions.map((d) => (
-                          <DecisionCard key={d.decision} decision={d} />
-                        ))}
-                      </div>
+              {/* Proportional 9-decision progress bar */}
+              <div className="mt-3 flex h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                {confirmedPct > 0 && (
+                  <div
+                    className="h-full bg-emerald-500 transition-all duration-500"
+                    style={{ width: `${confirmedPct}%` }}
+                    title={`${analysis.summary_counts.confirmed_decisions}/9 decisions confirmed`}
+                  />
+                )}
+                {unclearPct > 0 && (
+                  <div
+                    className="h-full bg-amber-400 transition-all duration-500"
+                    style={{ width: `${unclearPct}%` }}
+                    title={`${analysis.summary_counts.unclear_decisions}/9 decisions unclear`}
+                  />
+                )}
+                {missingPct > 0 && (
+                  <div
+                    className="h-full bg-purple-400 transition-all duration-500"
+                    style={{ width: `${missingPct}%` }}
+                    title={`${analysis.summary_counts.missing_decisions}/9 decisions missing`}
+                  />
+                )}
+              </div>
+            </div>
+
+            {/* 3-Panel Single-Screen Workspace */}
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-start">
+              {/* LEFT PANEL: Highlighted Request + Collapsible Input Editor */}
+              <section
+                aria-label="Original Request"
+                className="space-y-3.5 lg:col-span-4 xl:col-span-3 lg:sticky lg:top-[76px]"
+              >
+                <OriginalRequest
+                  originalText={analysis.original_request}
+                  highlights={analysis.highlights}
+                  missingDecisions={analysis.missing_decisions}
+                  promptInjectionWarning={analysis.prompt_injection_warning}
+                  promptInjectionNote={analysis.prompt_injection_note}
+                />
+
+                <div className="rounded-2xl border border-slate-200/90 bg-white overflow-hidden shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+                  <button
+                    type="button"
+                    onClick={() => setShowInputEditor((v) => !v)}
+                    className="flex w-full items-center justify-between px-4 py-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 cursor-pointer"
+                    aria-expanded={showInputEditor}
+                  >
+                    <span>Edit or analyse another request</span>
+                    {showInputEditor ? (
+                      <ChevronUp className="h-4 w-4 text-slate-400" />
+                    ) : (
+                      <ChevronDown className="h-4 w-4 text-slate-400" />
+                    )}
+                  </button>
+                  {showInputEditor && (
+                    <div className="border-t border-slate-100 p-2">
+                      <RequestInput
+                        value={requestText}
+                        onChange={setRequestText}
+                        onAnalyze={handleAnalyze}
+                        isLoading={isLoading}
+                        privacyNotice={analysis.privacy_notice}
+                        aiConfigured={health?.ai_configured ?? false}
+                        variant="compact"
+                      />
                     </div>
                   )}
-
-                  {activeTab === "checklist" && (
-                    <DeliverablesChecklist
-                      items={analysis.deliverables_checklist}
-                    />
-                  )}
                 </div>
+              </section>
 
-                {/* Expandable Evidence Gate transparency audit */}
-                <EvidenceAudit results={analysis.verification_results} />
-              </div>
-            )}
-          </section>
+              {/* MIDDLE PANEL: Elevated Document Canvas */}
+              <section
+                aria-label="Generated Brief"
+                className="lg:col-span-5 xl:col-span-6"
+              >
+                <div className="rounded-2xl border border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden">
+                  {/* Underline Navigation Tabs */}
+                  <nav
+                    className="flex overflow-x-auto border-b border-slate-200/80 bg-slate-50/60 px-3 pt-2 gap-1"
+                    aria-label="Brief views"
+                  >
+                    {[
+                      {
+                        id: "brief" as MiddleTab,
+                        label: "Brief",
+                        Icon: FileCheck2,
+                      },
+                      {
+                        id: "decisions" as MiddleTab,
+                        label: "9 Decisions",
+                        Icon: Layers,
+                      },
+                      {
+                        id: "checklist" as MiddleTab,
+                        label: `Checklist (${analysis.deliverables_checklist.length})`,
+                        Icon: ClipboardCheck,
+                      },
+                      {
+                        id: "audit" as MiddleTab,
+                        label: `Audit (${analysis.verification_results.length})`,
+                        Icon: ShieldCheck,
+                      },
+                    ].map(({ id, label, Icon }) => {
+                      const active = activeTab === id;
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          onClick={() => setActiveTab(id)}
+                          className={`inline-flex shrink-0 items-center gap-1.5 border-b-2 px-3.5 py-2.5 text-xs font-medium transition cursor-pointer ${
+                            active
+                              ? "border-[#091324] text-[#091324] bg-white rounded-t-lg font-semibold"
+                              : "border-transparent text-slate-500 hover:text-slate-900 hover:bg-white/60 rounded-t-lg"
+                          }`}
+                        >
+                          <Icon className="h-3.5 w-3.5" />
+                          <span>{label}</span>
+                        </button>
+                      );
+                    })}
+                  </nav>
 
-          {/* RIGHT PANEL: Up to 5 Prioritised Client Questions */}
-          <section
-            aria-label="Client Questions"
-            className="space-y-4 lg:col-span-3"
-          >
-            {analysis && !isLoading ? (
-              <div className="animate-fade-in">
+                  <div className="p-5 sm:p-6 bg-[#FCFDFF]">
+                    {activeTab === "brief" && (
+                      <BriefEditor
+                        fields={briefFields}
+                        onUpdateField={handleUpdateField}
+                        onRevertField={handleRevertField}
+                      />
+                    )}
+
+                    {activeTab === "decisions" && (
+                      <div className="space-y-5">
+                        <div>
+                          <h3 className="text-[15px] font-semibold tracking-tight text-slate-900">
+                            Nine Core Decisions
+                          </h3>
+                          <p className="mt-0.5 text-xs text-slate-500">
+                            Priority decisions (P1–P5) are grouped first. Content
+                            is evaluated separately for Text and Images.
+                          </p>
+                        </div>
+
+                        <div className="space-y-2.5">
+                          <p className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
+                            First Five Priority Decisions
+                          </p>
+                          <div className="grid grid-cols-1 gap-2.5">
+                            {priorityFive.map((d) => (
+                              <DecisionCard key={d.decision} decision={d} />
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="space-y-2.5 pt-1">
+                          <p className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">
+                            Additional Decisions
+                          </p>
+                          <div className="grid grid-cols-1 gap-2.5">
+                            {additionalDecisions.map((d) => (
+                              <DecisionCard key={d.decision} decision={d} />
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {activeTab === "checklist" && (
+                      <DeliverablesChecklist
+                        items={analysis.deliverables_checklist}
+                      />
+                    )}
+
+                    {activeTab === "audit" && (
+                      <EvidenceAudit results={analysis.verification_results} />
+                    )}
+                  </div>
+                </div>
+              </section>
+
+              {/* RIGHT PANEL: Sticky Client Questions Composer */}
+              <section
+                aria-label="Client Questions"
+                className="lg:col-span-3 lg:sticky lg:top-[76px]"
+              >
                 <ClientQuestions questions={analysis.client_questions} />
-              </div>
-            ) : (
-              <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
-                <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-                  <CheckCircle2 className="h-4 w-4 text-[#0B1528]" />
-                  <h2>Client Questions</h2>
-                </div>
-                <p className="mt-2 text-xs leading-relaxed text-slate-500">
-                  After analysis, up to five copy-ready clarification questions
-                  will appear here — ranked to settle the biggest risks before
-                  development starts.
-                </p>
-              </div>
-            )}
-          </section>
-        </div>
+              </section>
+            </div>
+          </div>
+        )}
       </main>
 
-      <footer className="border-t border-slate-200 bg-white py-3 text-center text-[11px] text-slate-500">
-        BriefReady · AI suggests, evidence confirms. Requests are processed in memory and never stored.
+      <footer className="border-t border-slate-200/80 bg-white py-3.5 text-center text-[11px] text-slate-500">
+        BriefReady · AI suggests, evidence confirms · Processed in memory and never stored.
       </footer>
     </div>
   );

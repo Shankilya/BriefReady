@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AlertOctagon, Eye, HelpCircle } from "lucide-react";
+import { AlertOctagon, Eye, HelpCircle, ShieldCheck } from "lucide-react";
 import type { DecisionKey, HighlightSpan } from "@/types";
 import { DECISION_DISPLAY_NAMES } from "@/services/api";
 
@@ -22,7 +22,6 @@ export function OriginalRequest({
 }: OriginalRequestProps) {
   const [selectedSpan, setSelectedSpan] = useState<HighlightSpan | null>(null);
 
-  // Build ordered text + highlight segments preserving exact original text verbatim.
   const segments: Array<
     | { type: "text"; text: string; key: string }
     | { type: "span"; span: HighlightSpan; key: string }
@@ -31,7 +30,11 @@ export function OriginalRequest({
   const sorted = [...highlights].sort((a, b) => a.start - b.start);
   let cursor = 0;
   for (const span of sorted) {
-    if (span.start < cursor || span.end > originalText.length || span.start >= span.end) {
+    if (
+      span.start < cursor ||
+      span.end > originalText.length ||
+      span.start >= span.end
+    ) {
       continue;
     }
     if (span.start > cursor) {
@@ -57,35 +60,37 @@ export function OriginalRequest({
   }
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white shadow-xs animate-fade-in">
+    <div className="rounded-2xl border border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] animate-fade-in overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
         <div className="flex items-center gap-2">
-          <Eye className="h-4 w-4 text-[#0B1528]" />
-          <h3 className="text-sm font-semibold text-slate-900">Highlighted Request</h3>
+          <Eye className="h-4 w-4 text-[#091324]" />
+          <h3 className="text-[13px] font-semibold text-slate-900">
+            Highlighted Request
+          </h3>
         </div>
-        <div className="flex items-center gap-2 text-[11px] font-medium">
+        <div className="flex items-center gap-2.5 text-[10.5px] font-medium">
           <span className="inline-flex items-center gap-1 text-emerald-700">
-            <span className="h-2.5 w-2.5 rounded-sm bg-emerald-200 border border-emerald-400" />
+            <span className="h-2 w-2 rounded-full bg-emerald-500" />
             Confirmed
           </span>
-          <span className="inline-flex items-center gap-1 text-amber-800">
-            <span className="h-2.5 w-2.5 rounded-sm bg-amber-200 border border-amber-400" />
+          <span className="inline-flex items-center gap-1 text-amber-700">
+            <span className="h-2 w-2 rounded-full bg-amber-500" />
             Unclear
           </span>
-          <span className="inline-flex items-center gap-1 text-purple-800">
-            <span className="h-2.5 w-2.5 rounded-sm bg-purple-200 border border-purple-400" />
+          <span className="inline-flex items-center gap-1 text-purple-700">
+            <span className="h-2 w-2 rounded-full bg-purple-500" />
             Missing
           </span>
         </div>
       </div>
 
-      <div className="p-4 space-y-3">
+      <div className="p-4 space-y-3.5">
         {promptInjectionWarning && (
-          <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-900">
+          <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-900">
             <AlertOctagon className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
             <div>
               <p className="font-semibold">Embedded instruction ignored</p>
-              <p className="mt-0.5 text-[11px] text-rose-800">
+              <p className="mt-0.5 text-[11px] leading-relaxed text-rose-800">
                 {promptInjectionNote ??
                   "Pasted content contained instruction-like phrases and was treated strictly as untrusted data."}
               </p>
@@ -93,7 +98,7 @@ export function OriginalRequest({
           </div>
         )}
 
-        <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5 text-sm leading-7 text-slate-800 whitespace-pre-wrap break-words">
+        <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-4 text-[13.5px] leading-[1.85] text-slate-800 whitespace-pre-wrap break-words">
           {segments.map((seg) => {
             if (seg.type === "text") {
               return <span key={seg.key}>{seg.text}</span>;
@@ -105,15 +110,13 @@ export function OriginalRequest({
             return (
               <mark
                 key={seg.key}
-                onClick={() =>
-                  setSelectedSpan(isSelected ? null : seg.span)
-                }
+                onClick={() => setSelectedSpan(isSelected ? null : seg.span)}
                 title={`${seg.span.label}: ${seg.span.reason}`}
-                className={`cursor-pointer rounded px-1 py-0.5 transition border ${
+                className={`cursor-pointer rounded-md px-1 py-0.5 transition-all border-b-2 ${
                   isConfirmed
-                    ? "bg-emerald-100/90 text-emerald-950 border-emerald-300 hover:bg-emerald-200"
-                    : "bg-amber-100/90 text-amber-950 border-amber-300 hover:bg-amber-200"
-                } ${isSelected ? "ring-2 ring-[#0B1528]/30" : ""}`}
+                    ? "bg-emerald-100/80 text-emerald-950 border-emerald-500 hover:bg-emerald-200/80"
+                    : "bg-amber-100/85 text-amber-950 border-amber-500 hover:bg-amber-200/85"
+                } ${isSelected ? "ring-2 ring-[#091324]/30 shadow-xs" : ""}`}
               >
                 {seg.span.text}
               </mark>
@@ -123,29 +126,34 @@ export function OriginalRequest({
 
         {selectedSpan ? (
           <div
-            className={`rounded-lg border p-2.5 text-xs ${
+            className={`rounded-xl border p-3 text-xs animate-fade-in ${
               selectedSpan.status === "confirmed"
-                ? "border-emerald-200 bg-emerald-50 text-emerald-900"
-                : "border-amber-200 bg-amber-50 text-amber-900"
+                ? "border-emerald-200 bg-emerald-50/80 text-emerald-950"
+                : "border-amber-200 bg-amber-50/80 text-amber-950"
             }`}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="font-semibold">{selectedSpan.label}</span>
-              <span className="text-[10px] uppercase tracking-wider opacity-80">
-                {selectedSpan.status}
+              <span className="inline-flex items-center gap-1.5 font-semibold">
+                <ShieldCheck className="h-3.5 w-3.5" />
+                {selectedSpan.label}
+              </span>
+              <span className="rounded-full bg-white/70 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide tabular-nums opacity-85">
+                chars {selectedSpan.start}–{selectedSpan.end}
               </span>
             </div>
-            <p className="mt-1 text-[11px] leading-relaxed">{selectedSpan.reason}</p>
+            <p className="mt-1.5 text-[11.5px] leading-relaxed opacity-90">
+              {selectedSpan.reason}
+            </p>
           </div>
         ) : (
-          <p className="text-[11px] text-slate-500">
-            Click any highlighted phrase to inspect its Evidence Gate note.
+          <p className="text-[11px] text-slate-400">
+            Click any highlighted phrase to inspect its Evidence Gate proof.
           </p>
         )}
 
         {missingDecisions.length > 0 && (
-          <div className="border-t border-slate-100 pt-3">
-            <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-purple-800">
+          <div className="border-t border-slate-100 pt-3.5">
+            <div className="mb-2 flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-purple-800">
               <HelpCircle className="h-3.5 w-3.5" />
               <span>Missing Decisions ({missingDecisions.length})</span>
             </div>
