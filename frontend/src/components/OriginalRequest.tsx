@@ -112,7 +112,7 @@ export function OriginalRequest({
                 key={seg.key}
                 onClick={() => setSelectedSpan(isSelected ? null : seg.span)}
                 title={`${seg.span.label}: ${seg.span.reason}`}
-                className={`cursor-pointer rounded px-1 py-0.5 transition border-b-2 ${
+                className={`cursor-pointer rounded-[3px] px-0.5 py-[1px] transition border-b-2 box-decoration-clone ${
                   isConfirmed
                     ? "bg-[#10B981]/15 text-[#064E3B] border-[#10B981] hover:bg-[#10B981]/25"
                     : "bg-[#F59E0B]/15 text-[#78350F] border-[#F59E0B] hover:bg-[#F59E0B]/25"

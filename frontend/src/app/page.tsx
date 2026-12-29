@@ -114,8 +114,15 @@ export default function HomePage() {
     }
   };
 
+  const handleSelectNav = useCallback((nav: NavSection) => {
+    setActiveNav(nav);
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }, []);
+
   const handleNewAnalysis = () => {
-    setActiveNav("workspace");
+    handleSelectNav("workspace");
     setRequestText("");
     setAnalysis(null);
     setBriefFields([]);
@@ -171,7 +178,7 @@ export default function HomePage() {
     <div className="min-h-screen bg-[#F7F8FA]">
       <Sidebar
         activeNav={activeNav}
-        onSelectNav={setActiveNav}
+        onSelectNav={handleSelectNav}
         onNewAnalysis={handleNewAnalysis}
         health={health}
         healthChecked={healthChecked}
@@ -191,7 +198,7 @@ export default function HomePage() {
           onOpenMobileMenu={() => setIsMobileMenuOpen(true)}
         />
 
-        <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-5 sm:px-6 lg:px-8 lg:py-6">
           {activeNav === "how-it-works" && <HowItWorksView />}
 
           {activeNav === "settings" && (
@@ -212,7 +219,7 @@ export default function HomePage() {
 
               {/* INITIAL EMPTY / INPUT STATE */}
               {!isLoading && !analysis && (
-                <div className="py-2 sm:py-6">
+                <div className="py-1 sm:py-3">
                   <RequestInput
                     value={requestText}
                     onChange={setRequestText}
@@ -316,6 +323,11 @@ export default function HomePage() {
                               type="button"
                               onClick={() => setShowAllDecisions((v) => !v)}
                               aria-expanded={showAllDecisions}
+                              aria-label={
+                                showAllDecisions
+                                  ? "Collapse nine project decisions section"
+                                  : "Expand nine project decisions section"
+                              }
                               className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-[#64748B] transition hover:border-slate-300 hover:text-[#111827] cursor-pointer"
                             >
                               {showAllDecisions ? (
@@ -328,7 +340,7 @@ export default function HomePage() {
                         </div>
 
                         {showAllDecisions && (
-                          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                          <div className="grid grid-cols-1 gap-2.5 items-start">
                             {analysis.decisions.map((decision) => (
                               <DecisionCard
                                 key={decision.decision}

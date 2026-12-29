@@ -173,10 +173,11 @@ def build_brief(
     else:
         # Check if any confirmed pages/features exist; still keep overview concise & honest.
         conf_points = [
-            r.statement
+            r.statement.strip().rstrip(".")
             for r in verification_results
             if r.status == PointVerificationStatus.CONFIRMED
             and r.decision in (DecisionKey.PAGES, DecisionKey.FEATURES)
+            and r.statement.strip()
         ]
         if conf_points:
             overview_val = f"Confirmed scope mentioned: {'; '.join(conf_points[:4])}. Broader project overview: {TO_BE_CONFIRMED}."

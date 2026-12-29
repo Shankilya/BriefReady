@@ -37,18 +37,22 @@ export function DecisionCard({
       >
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            {decision.is_priority_five && (
-              <span className="inline-flex h-5 items-center rounded bg-[#111827] px-1.5 text-[10px] font-semibold tracking-wide text-white tabular-nums">
-                P{decision.priority}
-              </span>
-            )}
+            <span
+              className={`inline-flex h-5 items-center rounded px-1.5 text-[10px] font-semibold tracking-wide tabular-nums ${
+                decision.is_priority_five
+                  ? "bg-[#111827] text-white"
+                  : "border border-slate-200 bg-slate-100 text-[#64748B]"
+              }`}
+            >
+              P{decision.priority}
+            </span>
             <h4 className="text-[13px] font-semibold text-[#111827]">
               {decision.label}
             </h4>
             <StatusBadge status={decision.status} size="xs" />
           </div>
           {!expanded && (
-            <p className="mt-1.5 truncate text-xs text-[#64748B]">
+            <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-[#64748B]">
               {previewText}
             </p>
           )}

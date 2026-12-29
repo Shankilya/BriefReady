@@ -116,7 +116,7 @@ export function ClientQuestions({ questions, onCopied }: ClientQuestionsProps) {
                               : "bg-slate-200/70 text-[#64748B]"
                           }`}
                         >
-                          {isHigh ? "High priority" : "Priority"}
+                          {isHigh ? "High priority" : "Medium priority"}
                         </span>
                         <StatusBadge status={q.targets_status} size="xs" />
                       </div>

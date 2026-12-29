@@ -74,7 +74,7 @@ export function RequestInput({
   return (
     <div className="mx-auto max-w-3xl animate-fade-in">
       {/* Heading & supporting copy */}
-      <div className="mb-6">
+      <div className="mb-5">
         <p className="mb-2 inline-flex items-center gap-1.5 rounded-md border border-[#6366F1]/20 bg-[#6366F1]/[0.07] px-2.5 py-1 text-[11px] font-medium text-[#4F46E5]">
           <Sparkles className="h-3 w-3" />
           <span>Evidence-Verified Project Scoping</span>
@@ -127,7 +127,7 @@ export function RequestInput({
               if (pasteNotice) setPasteNotice(null);
             }}
             onKeyDown={handleKeyDown}
-            rows={8}
+            rows={6}
             placeholder={
               'e.g. "Hi! We need a modern website for our bakery in Vashi. Home, Menu and Contact pages. Customers should be able to order on WhatsApp. We will send the photos. Need it ASAP, before Diwali if possible. Please keep it simple."'
             }
@@ -160,7 +160,7 @@ export function RequestInput({
               type="button"
               onClick={onAnalyze}
               disabled={isLoading || trimmedLen === 0 || isOverLimit}
-              className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-lg bg-[#6366F1] px-5 py-2.5 text-sm font-medium text-white shadow-xs transition hover:bg-[#4F46E5] focus:outline-none focus:ring-2 focus:ring-[#6366F1]/40 focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+              className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-lg bg-[#6366F1] px-5 py-2.5 text-sm font-medium text-white shadow-xs transition hover:bg-[#4F46E5] focus:outline-none focus:ring-2 focus:ring-[#6366F1]/40 focus:ring-offset-1 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 disabled:shadow-none cursor-pointer"
             >
               {isLoading ? (
                 <>
@@ -189,7 +189,7 @@ export function RequestInput({
       </div>
 
       {/* Subtle 3-state legend explaining the core product rule */}
-      <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="rounded-lg border border-slate-200/80 bg-white px-3.5 py-3">
           <div className="flex items-center gap-2">
             <span className="h-2 w-2 rounded-full bg-[#10B981]" />
