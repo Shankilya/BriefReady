@@ -27,7 +27,7 @@ const STEPS = [
   {
     num: "03",
     title: "Independent Evidence Gate",
-    desc: "Our Python verification engine checks every quote verbatim, verifies numbers and dates, blocks ungrounded assumptions, ignores prompt injections, and flags vague terms.",
+    desc: "Our TypeScript verification engine checks every quote verbatim, verifies numbers and dates, blocks ungrounded assumptions, ignores prompt injections, and flags vague terms.",
     Icon: ShieldCheck,
   },
   {

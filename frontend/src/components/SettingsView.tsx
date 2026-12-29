@@ -31,7 +31,7 @@ export function SettingsView({
                 Backend API Connection
               </h2>
               <p className="text-xs text-[#64748B]">
-                Live status from the FastAPI Evidence Gate server.
+                Live status from the TypeScript Evidence Gate API routes.
               </p>
             </div>
           </div>

@@ -1,11 +1,14 @@
 import type { AnalyzeResponse, HealthResponse } from "@/types";
 
-const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000"
-).replace(/\/+$/, "");
+// Default to same-origin Next.js API routes (/api/health, /api/analyze)
+// for zero CORS overhead and minimal latency.
+const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || "").replace(
+  /\/+$/,
+  ""
+);
 
 export function getApiBaseUrl(): string {
-  return API_BASE_URL;
+  return API_BASE_URL || "Same-origin (/api)";
 }
 
 export class ApiError extends Error {
@@ -22,8 +25,9 @@ export async function checkBackendHealth(): Promise<HealthResponse | null> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 5000);
     const res = await fetch(`${API_BASE_URL}/api/health`, {
-      method: "POST",
+      method: "GET",
       headers: { Accept: "application/json" },
+      cache: "no-store",
       signal: controller.signal,
     });
     clearTimeout(timer);
@@ -49,7 +53,7 @@ export async function analyzeRequestText(
     });
   } catch {
     throw new ApiError(
-      "Unable to reach the BriefReady API. Make sure the backend server is running and CORS is configured.",
+      "Unable to reach the BriefReady API. Please check your connection and try again.",
       0
     );
   }
