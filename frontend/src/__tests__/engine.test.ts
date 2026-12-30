@@ -10,6 +10,7 @@ import {
   TO_BE_CONFIRMED,
 } from "@/lib/briefready/briefBuilder";
 import { generateQuestions } from "@/lib/briefready/questionGenerator";
+import { extractWithAI } from "@/lib/briefready/aiExtractor";
 import { extractWithRules } from "@/lib/briefready/rulesExtractor";
 import { detectVagueTerms } from "@/lib/briefready/vagueTerms";
 import { runAnalysis } from "@/lib/briefready/pipeline";
@@ -265,6 +266,32 @@ describe("Gap Finder, Brief Builder & Question Generator", () => {
       prevEnd = h.end;
     }
   });
+
+  it("trims trailing confirmed highlight cleanly when overlapping an unclear span", () => {
+    const req = "Hi! We need a modern website for our bakery in Vashi.";
+    const verified = verifyAllPoints(req, [
+      {
+        decision: "look_and_feel",
+        sub_part: null,
+        statement: "Modern website design",
+        quote: "modern website",
+        suggested_interpretation: "",
+      },
+      {
+        decision: "project_goal",
+        sub_part: null,
+        statement: "Website for our bakery in Vashi",
+        quote: "website for our bakery in Vashi",
+        suggested_interpretation: "",
+      },
+    ]);
+    const highlights = buildHighlights(req, verified, []);
+    expect(highlights).toHaveLength(2);
+    expect(highlights[0].text).toBe("modern website");
+    expect(highlights[0].status).toBe("unclear");
+    expect(highlights[1].text).toBe("for our bakery in Vashi");
+    expect(highlights[1].status).toBe("confirmed");
+  });
 });
 
 describe("Pipeline Retry, Fallback & 24-case Labelled Dataset", () => {
@@ -308,7 +335,7 @@ describe("Pipeline Retry, Fallback & 24-case Labelled Dataset", () => {
     expect(result.confirmed_points.every((p) => p.quote_verified)).toBe(true);
   });
 
-  it("falls back cleanly to rules-only mode when Gemini fails", async () => {
+  it("falls back cleanly to rules-only mode when AI fails", async () => {
     const aiMock = vi.fn().mockResolvedValueOnce({
       points: [],
       usedFallback: true,
@@ -327,6 +354,57 @@ describe("Pipeline Retry, Fallback & 24-case Labelled Dataset", () => {
     expect(result.processing_mode).toBe("rules_only");
     expect(result.ai_status.used_fallback).toBe(true);
     expect(result.confirmed_points.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("falls back from NVIDIA NIM to Google Gemini when both keys are configured", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response("rate limited", { status: 429 }))
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    {
+                      text: JSON.stringify({
+                        extracted_points: [
+                          {
+                            decision: "pages",
+                            sub_part: null,
+                            statement: "Home page",
+                            quote: "Home",
+                            suggested_interpretation: "",
+                          },
+                        ],
+                      }),
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+          { status: 200 }
+        )
+      );
+
+    try {
+      const outcome = await extractWithAI(
+        "Need a Home page.",
+        getServerConfig({
+          nvidiaApiKey: "nim-key",
+          geminiApiKey: "gem-key",
+          forceRulesOnly: false,
+        })
+      );
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+      expect(outcome.usedFallback).toBe(false);
+      expect(outcome.provider).toBe("google_gemini");
+      expect(outcome.points).toHaveLength(1);
+    } finally {
+      fetchSpy.mockRestore();
+    }
   });
 
   it("passes 24-case labelled dataset with ZERO unverified confirmed points", async () => {

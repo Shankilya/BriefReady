@@ -33,7 +33,7 @@ EXTRACTION RULES:
 4. Never add pages, features, numbers, dates, currencies, or deliverables that are NOT present in the quote.
 5. For \`pages\`, extract each named page as its own separate point (e.g., separate points for "Home", "Menu", "Contact" with exact quote substrings "Home", "Menu", "Contact").
 6. For \`content\`, ALWAYS set \`sub_part\` to:
-   - "images" for photos, photographs, images, logos, icons, videos, media assets
+   - "images" for photos, photographs, images, logos, icons, videos, media assets (e.g., "We will send the photos", "We have the logo ready")
    - "text" for written copy, descriptions, menu items, prices, articles, FAQs, translations
    For ALL other decisions, set \`sub_part\` to null.
    Do NOT invent text content if the client only mentioned photos!
@@ -391,7 +391,18 @@ export async function extractWithAI(
   }
 
   if (config.aiProvider === "nvidia") {
-    return callNvidiaNim(originalRequest, config, retryFeedback);
+    const nimOutcome = await callNvidiaNim(originalRequest, config, retryFeedback);
+    if (!nimOutcome.usedFallback || !config.geminiApiKey) {
+      return nimOutcome;
+    }
+    const geminiOutcome = await callGemini(originalRequest, config, retryFeedback);
+    if (!geminiOutcome.usedFallback) {
+      return geminiOutcome;
+    }
+    return {
+      ...geminiOutcome,
+      fallbackReason: `${nimOutcome.fallbackReason ?? "NVIDIA AI unavailable."} Gemini fallback failed: ${geminiOutcome.fallbackReason ?? "unavailable."}`,
+    };
   }
   return callGemini(originalRequest, config, retryFeedback);
 }

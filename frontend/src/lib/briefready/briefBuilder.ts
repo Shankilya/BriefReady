@@ -360,8 +360,37 @@ export function buildHighlights(
 
   const accepted: HighlightSpan[] = [];
   for (const span of candidates) {
-    const overlaps = accepted.some((a) => span.start < a.end && span.end > a.start);
-    if (!overlaps) accepted.push(span);
+    let adjusted = span;
+    let drop = false;
+    for (const a of accepted) {
+      if (adjusted.start < a.end && adjusted.end > a.start) {
+        if (adjusted.end > a.end) {
+          let newStart = a.end;
+          while (newStart < adjusted.end && /\s/.test(originalRequest[newStart])) {
+            newStart++;
+          }
+          if (adjusted.end - newStart >= 4) {
+            adjusted = {
+              ...adjusted,
+              start: newStart,
+              text: originalRequest.slice(newStart, adjusted.end),
+            };
+          } else {
+            drop = true;
+            break;
+          }
+        } else {
+          drop = true;
+          break;
+        }
+      }
+    }
+    if (!drop) {
+      const stillOverlaps = accepted.some(
+        (a) => adjusted.start < a.end && adjusted.end > a.start
+      );
+      if (!stillOverlaps) accepted.push(adjusted);
+    }
   }
 
   accepted.sort((a, b) => a.start - b.start);

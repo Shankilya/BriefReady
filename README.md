@@ -4,7 +4,7 @@
 
 BriefReady converts vague, unstructured client project requests (from WhatsApp, email, or chat) into structured, editable, evidence-verified project briefs.
 
-Built as a **unified full-stack TypeScript application** (Next.js App Router + Node.js Route Handlers + direct Google Gemini REST API) with zero Python cold starts, zero cross-origin hops, and zero external runtime dependencies beyond Next.js, React, and Lucide.
+Built as a **unified full-stack TypeScript application** (Next.js App Router + Node.js Route Handlers + NVIDIA NIM / Google Gemini REST APIs) with zero Python cold starts, zero cross-origin hops, and zero external runtime dependencies beyond Next.js, React, and Lucide.
 
 > **Core Principle:** Never present an assumption as a confirmed client requirement.
 
@@ -38,7 +38,7 @@ BriefReady/
     │   │   ├── vagueTerms.ts          # Context-aware vague/subjective/conditional detector
     │   │   ├── evidenceGate.ts        # Independent verification engine
     │   │   ├── rulesExtractor.ts      # Deterministic Rules-Only fallback extractor
-    │   │   ├── aiExtractor.ts         # Direct Gemini REST call (no SDK bloat, no AFC loop)
+    │   │   ├── aiExtractor.ts         # Direct NVIDIA NIM / Gemini REST calls (no SDK bloat, no AFC loop)
     │   │   ├── gapFinder.ts           # 9-decision evaluator (Content: Text & Images)
     │   │   ├── briefBuilder.ts        # Spec brief + confirmed-only checklist + highlights
     │   │   ├── questionGenerator.ts   # Max 5 prioritised, copy-ready client questions
@@ -63,7 +63,7 @@ BriefReady/
 cd frontend
 npm install
 cp .env.example .env.local
-# Add GEMINI_API_KEY inside frontend/.env.local (optional — runs Rules-Only mode if blank)
+# Add NVIDIA_API_KEY (or GEMINI_API_KEY) inside frontend/.env.local (optional — runs Rules-Only mode if blank)
 
 npm run dev
 ```
@@ -76,12 +76,15 @@ Open `http://localhost:3000`.
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `GEMINI_API_KEY` | *(empty)* | Server-only Google Gemini API key. Never prefix with `NEXT_PUBLIC_`. |
-| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Gemini model used for structured JSON extraction. |
-| `GEMINI_TIMEOUT_MS` | `12000` | Timeout (ms) before automatically falling back to Rules-Only mode. |
+| `AI_PROVIDER` | *(auto)* | `"nvidia"`, `"gemini"`, or `"none"` (auto-selects `nvidia` if `NVIDIA_API_KEY` is set, else `gemini`). |
+| `NVIDIA_API_KEY` | *(empty)* | Server-only NVIDIA NIM API key. Never prefix with `NEXT_PUBLIC_`. |
+| `NVIDIA_MODEL` | `nvidia/nemotron-3.5-lightning-30b-a3b` | Primary NVIDIA NIM model used for structured JSON extraction. |
+| `GEMINI_API_KEY` | *(empty)* | Optional server-only Google Gemini API key (used as fallback if NIM fails, or primary if selected). |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Gemini model used when Gemini extraction is active. |
+| `AI_TIMEOUT_MS` | `20000` | Timeout (ms) per provider call before falling back to Gemini or Rules-Only mode. |
 | `MAX_REQUEST_LENGTH` | `8000` | Maximum characters accepted by `POST /api/analyze`. |
 | `RATE_LIMIT_PER_MINUTE` | `20` | Per-IP in-memory sliding-window limit. |
-| `FORCE_RULES_ONLY` | `false` | Force Rules-Only mode even if `GEMINI_API_KEY` is configured. |
+| `FORCE_RULES_ONLY` | `false` | Force Rules-Only mode even if AI API keys are configured. |
 
 ---
 
@@ -95,7 +98,7 @@ npm run build
 ```
 
 Verified TypeScript suite results:
-- **19 / 19 Vitest tests passed** (`engine.test.ts` + `workspace.test.tsx`)
+- **21 / 21 Vitest tests passed** (`engine.test.ts` + `workspace.test.tsx`)
 - **24 manually labelled cases:** `149` confirmed points checked, **`0` unverified confirmed points**
 - **Missing-decision recall:** `97.35%`
 - **Missing-decision precision:** `93.22%`
@@ -105,6 +108,6 @@ Verified TypeScript suite results:
 
 ## Security & Privacy
 - Stateless in-memory processing — no database, no saved messages, no request logging.
-- `GEMINI_API_KEY` lives exclusively inside server-side Node.js Route Handlers.
+- `NVIDIA_API_KEY` / `GEMINI_API_KEY` live exclusively inside server-side Node.js Route Handlers.
 - Pasted client text is wrapped in `<CLIENT_REQUEST_DATA>` untrusted-data delimiters; embedded prompt-injection commands are detected, flagged, and rejected.
 - Same-origin `/api/*` routing eliminates CORS exposure and cross-region hop latency.

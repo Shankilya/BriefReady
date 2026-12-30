@@ -44,10 +44,10 @@ const DECISIONS = [
   "Content — Text & Images (P3)",
   "Deadline (P4)",
   "Definition of Done (P5)",
-  "Project Goal",
-  "Look and Feel",
-  "Hosting and Handover",
-  "Budget",
+  "Project Goal (P6)",
+  "Look and Feel (P7)",
+  "Hosting and Handover (P8)",
+  "Budget (P9)",
 ];
 
 export function HowItWorksView() {

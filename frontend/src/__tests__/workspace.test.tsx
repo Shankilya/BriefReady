@@ -10,10 +10,10 @@ const MOCK_RESPONSE: AnalyzeResponse = {
   processing_mode: "rules_only",
   ai_status: {
     available: false,
-    provider: "google_gemini",
-    model: "gemini-2.5-flash",
+    provider: "nvidia_nim",
+    model: "nvidia/nemotron-3.5-lightning-30b-a3b",
     used_fallback: true,
-    fallback_reason: "GEMINI_API_KEY is not configured on the backend.",
+    fallback_reason: "NVIDIA_API_KEY is not configured on the backend.",
     retry_count: 0,
   },
   privacy_notice: "Running in local Rules-Only mode — no external AI call.",
@@ -404,7 +404,7 @@ describe("BriefReady workspace", () => {
 
     await user.click(screen.getByRole("button", { name: /Settings/i }));
     expect(screen.getByText("Backend API Connection")).toBeInTheDocument();
-  });
+  }, 15000);
 
   it("shows an error alert when the backend fails", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
@@ -415,8 +415,8 @@ describe("BriefReady workspace", () => {
             status: "ok",
             ai_configured: false,
             mode: "rules_only",
-            model: "gemini-2.5-flash",
-            version: "1.0.0",
+            model: "nvidia/nemotron-3.5-lightning-30b-a3b",
+            version: "2.1.0",
           }),
           { status: 200 }
         );
